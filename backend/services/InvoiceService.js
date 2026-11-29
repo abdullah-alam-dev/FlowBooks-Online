@@ -1,0 +1,208 @@
+import { Invoice, InvoiceItem, Customer, ProductService, sequelize } from '../models/index.js';
+import AccountingService from './AccountingService.js';
+
+class InvoiceService {
+  // Create a new invoice
+  async createInvoice(invoiceData, lineItems) {
+    const transaction = await sequelize.transaction();
+
+    try {
+      // Generate invoice number if not provided
+      if (!invoiceData.invoice_number) {
+        invoiceData.invoice_number = await Invoice.generateInvoiceNumber(invoiceData.user_id);
+      }
+
+      // Create invoice
+      const invoice = await Invoice.create(invoiceData, { transaction });
+
+      // Create line items
+      const itemPromises = lineItems.map(item =>
+        InvoiceItem.create({
+          ...item,
+          invoice_id: invoice.id
+        }, { transaction })
+      );
+
+      await Promise.all(itemPromises);
+
+      // Recalculate totals
+      await invoice.recalculateTotals();
+
+      // Create accounting transaction if invoice is not draft
+      if (invoiceData.status !== 'draft') {
+        await AccountingService.createInvoiceTransaction(
+          invoiceData.user_id,
+          invoice,
+          lineItems
+        );
+      }
+
+      await transaction.commit();
+      return invoice;
+
+    } catch (error) {
+      await transaction.rollback();
+      throw error;
+    }
+  }
+
+  // Get invoices with customer details
+  async getUserInvoices(userId, filters = {}) {
+    const whereClause = { user_id: userId };
+    
+    if (filters.status) {
+      whereClause.status = filters.status;
+    }
+
+    if (filters.customer_id) {
+      whereClause.customer_id = filters.customer_id;
+    }
+
+    if (filters.start_date && filters.end_date) {
+      whereClause.invoice_date = {
+        [Op.between]: [filters.start_date, filters.end_date]
+      };
+    }
+
+    return await Invoice.findAll({
+      where: whereClause,
+      include: [
+        {
+          model: Customer,
+          attributes: ['id', 'customer_name', 'email']
+        },
+        {
+          model: InvoiceItem,
+          include: [{
+            model: ProductService,
+            attributes: ['id', 'item_name', 'description']
+          }]
+        }
+      ],
+      order: [['invoice_date', 'DESC']]
+    });
+  }
+
+  // Get invoice by ID with details
+  async getInvoiceById(invoiceId, userId) {
+    const invoice = await Invoice.findOne({
+      where: { id: invoiceId, user_id: userId },
+      include: [
+        {
+          model: Customer,
+          attributes: ['id', 'customer_name', 'email', 'billing_address', 'phone']
+        },
+        {
+          model: InvoiceItem,
+          include: [{
+            model: ProductService,
+            attributes: ['id', 'item_name', 'item_type', 'sku']
+          }]
+        }
+      ]
+    });
+
+    if (!invoice) {
+      throw new Error('Invoice not found');
+    }
+
+    return invoice;
+  }
+
+  // Update invoice
+  async updateInvoice(invoiceId, userId, updateData) {
+    const invoice = await this.getInvoiceById(invoiceId, userId);
+    return await invoice.update(updateData);
+  }
+
+  // Record invoice payment
+  async recordPayment(invoiceId, userId, paymentData) {
+    const transaction = await sequelize.transaction();
+
+    try {
+      const invoice = await Invoice.findOne({
+        where: { id: invoiceId, user_id: userId }
+      });
+
+      if (!invoice) {
+        throw new Error('Invoice not found');
+      }
+
+      const paymentAmount = parseFloat(paymentData.amount);
+      if (paymentAmount <= 0) {
+        throw new Error('Payment amount must be greater than 0');
+      }
+
+      if (paymentAmount > invoice.balance_due) {
+        throw new Error('Payment amount cannot exceed balance due');
+      }
+
+      const newAmountPaid = parseFloat(invoice.amount_paid) + paymentAmount;
+      const newBalanceDue = parseFloat(invoice.total_amount) - newAmountPaid;
+
+      // Update invoice
+      await invoice.update({
+        amount_paid: newAmountPaid,
+        balance_due: newBalanceDue,
+        status: newBalanceDue <= 0 ? 'paid' : 'partial'
+      }, { transaction });
+
+      // Create payment transaction
+      await AccountingService.createPaymentTransaction(
+        userId,
+        invoice,
+        paymentData
+      );
+
+      await transaction.commit();
+      return invoice;
+
+    } catch (error) {
+      await transaction.rollback();
+      throw error;
+    }
+  }
+
+  // Get invoice statistics for dashboard
+  async getInvoiceStats(userId, period = 'month') {
+    const now = new Date();
+    let startDate;
+
+    switch (period) {
+      case 'week':
+        startDate = new Date(now.setDate(now.getDate() - 7));
+        break;
+      case 'month':
+        startDate = new Date(now.setMonth(now.getMonth() - 1));
+        break;
+      case 'quarter':
+        startDate = new Date(now.setMonth(now.getMonth() - 3));
+        break;
+      case 'year':
+        startDate = new Date(now.setFullYear(now.getFullYear() - 1));
+        break;
+      default:
+        startDate = new Date(now.setMonth(now.getMonth() - 1));
+    }
+
+    const stats = await Invoice.findAll({
+      where: {
+        user_id: userId,
+        invoice_date: {
+          [Op.gte]: startDate
+        }
+      },
+      attributes: [
+        [sequelize.fn('COUNT', sequelize.col('id')), 'total_invoices'],
+        [sequelize.fn('SUM', sequelize.col('total_amount')), 'total_amount'],
+        [sequelize.fn('SUM', sequelize.col('balance_due')), 'total_outstanding'],
+        'status'
+      ],
+      group: ['status']
+    });
+
+    return stats;
+  }
+}
+
+export default new InvoiceService();
