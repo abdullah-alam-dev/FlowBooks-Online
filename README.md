@@ -19,6 +19,8 @@ Ask a question in plain language — Aria reads your <b>live ledger</b>, does th
 in <b>English</b>, <b>Roman Urdu</b> or <b>اردو</b>.
 </p>
 
+<a href="https://render.com/deploy?repo=https://github.com/abdullah-alam-dev/FlowBooks-Online"><img src="https://render.com/images/deploy-to-render-button.svg" alt="Deploy to Render" height="36"/></a>
+
 <a href="#-meet-aria">Meet Aria</a> ·
 <a href="#-see-it-in-action">Screenshots</a> ·
 <a href="#-how-aria-thinks">How it works</a> ·
@@ -207,6 +209,18 @@ erDiagram
 * **Automatic posting** — issuing an invoice debits A/R and credits income; recording a payment debits the bank and credits A/R.
 * **Multi-tenant** — every company sees only its own books.
 * Cash or accrual basis, configurable fiscal year, currency and timezone per company.
+
+---
+
+## ✦ Deploy in one click
+
+The repo ships with a [Render Blueprint](render.yaml) that provisions **PostgreSQL + the API + the website** together.
+
+1. Click **Deploy to Render** at the top of this page (sign in with GitHub).
+2. Paste your  when asked, then click **Apply**.
+3. In a few minutes your own FlowBooks is live at  (or similar).
+
+> Free Render services sleep when idle, so the first visit after a while can take up to a minute to wake up.
 
 ---
 

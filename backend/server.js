@@ -17,7 +17,13 @@ const app = express();
 // Middlwares
 app.use(morgan('dev'));
 app.use(express.json());
-app.use(cors({ origin: 'http://localhost:5173', credentials: true }));
+// Allowed website origins: local dev, plus the deployed frontend (CORS_ORIGIN list and/or FRONTEND_HOST).
+const allowedOrigins = [
+  'http://localhost:5173',
+  ...(process.env.CORS_ORIGIN || '').split(',').map((o) => o.trim()).filter(Boolean),
+  ...(process.env.FRONTEND_HOST ? [`https://${process.env.FRONTEND_HOST}`] : []),
+];
+app.use(cors({ origin: allowedOrigins, credentials: true }));
 app.use(cookieParser());
 
 // Import routes
