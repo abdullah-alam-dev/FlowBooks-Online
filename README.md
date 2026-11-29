@@ -217,8 +217,8 @@ erDiagram
 The repo ships with a [Render Blueprint](render.yaml) that provisions **PostgreSQL + the API + the website** together.
 
 1. Click **Deploy to Render** at the top of this page (sign in with GitHub).
-2. Paste your  when asked, then click **Apply**.
-3. In a few minutes your own FlowBooks is live at  (or similar).
+2. Paste your `GEMINI_API_KEY` when asked, then click **Apply**.
+3. In a few minutes your own FlowBooks is live at `https://flowbooks-web.onrender.com` (or similar).
 
 > Free Render services sleep when idle, so the first visit after a while can take up to a minute to wake up.
 
