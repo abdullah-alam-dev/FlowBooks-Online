@@ -133,6 +133,64 @@ Invoice.generateInvoiceNumber = async function(userId) {
   return `INV-${String(lastNumber + 1).padStart(4, '0')}`;
 };
 
+// Instance method to recalculate totals from this invoice's line items.
+//
+// Semantics (matching the InvoiceItem model):
+// - each line's total comes from the beforeValidate hook on InvoiceItem
+//   (quantity × unit_price, discount applied, rounded to cents; tax is NOT
+//   part of the line total), and
+// - tax is split out per item by InvoiceItem.calculateTotalWithTax()
+//   (tax_amount = line_total × tax_rate%, rounded to cents per item).
+// So: total_amount = Σ line totals + Σ per-item tax, and
+// balance_due = total_amount − amount_paid. The result is persisted via
+// update() and the invoice instance is returned.
+Invoice.prototype.recalculateTotals = async function(options = {}) {
+  // Dynamic import, the same pattern InvoiceItem uses for ProductService,
+  // to avoid a static circular import between the two models.
+  const { default: InvoiceItem } = await import('./InvoiceItem.js');
+
+  const findOptions = { where: { invoice_id: this.id } };
+  if (options.transaction) findOptions.transaction = options.transaction;
+  const items = await InvoiceItem.findAll(findOptions);
+
+  const round2 = (n) => Math.round(n * 100) / 100;
+  let subtotal = 0;
+  let taxTotal = 0;
+
+  for (const item of items) {
+    if (typeof item.calculateTotalWithTax === 'function') {
+      const split = item.calculateTotalWithTax();
+      subtotal += split.subtotal;
+      taxTotal += split.tax_amount;
+    } else {
+      // Plain row (no model methods): recompute from the stored fields,
+      // mirroring the InvoiceItem hook (discount applied, tax excluded).
+      let line = parseFloat(item.line_total);
+      if (!Number.isFinite(line)) {
+        const qty = parseFloat(item.quantity || 0);
+        const price = parseFloat(item.unit_price || 0);
+        const discountRate = parseFloat(item.discount_rate || 0);
+        line = qty * price * (1 - discountRate / 100);
+      }
+      line = round2(line);
+      subtotal += line;
+      taxTotal += round2(line * (parseFloat(item.tax_rate || 0) / 100));
+    }
+  }
+
+  const totalAmount = round2(subtotal + taxTotal);
+  const amountPaid = parseFloat(this.amount_paid || 0);
+  const balanceDue = round2(totalAmount - amountPaid);
+
+  const updateOptions = options.transaction ? { transaction: options.transaction } : {};
+  await this.update(
+    { total_amount: totalAmount, balance_due: balanceDue },
+    updateOptions
+  );
+
+  return this;
+};
+
 // Instance method to add payment
 Invoice.prototype.addPayment = async function(amount) {
   const newAmountPaid = parseFloat(this.amount_paid) + parseFloat(amount);
