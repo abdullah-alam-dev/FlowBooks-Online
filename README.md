@@ -21,8 +21,11 @@ in <b>English</b>, <b>Roman Urdu</b> or <b>اردو</b>.
 
 <a href="https://render.com/deploy?repo=https://github.com/abdullah-alam-dev/FlowBooks-Online"><img src="https://render.com/images/deploy-to-render-button.svg" alt="Deploy to Render" height="36"/></a>
 
+<a href="https://abdullah-code-causa-ai.hf.space/flowbooks"><b>▶ Live demo</b></a> ·
 <a href="#-meet-aria">Meet Aria</a> ·
 <a href="#-see-it-in-action">Screenshots</a> ·
+
+> **Live demo:** https://abdullah-code-causa-ai.hf.space/flowbooks — register a free account and try it (your data lives in its own workspace). Aria's AI chat activates when a Gemini API key is configured on the server.
 <a href="#-how-aria-thinks">How it works</a> ·
 <a href="#-quick-start">Quick start</a> ·
 <a href="#-api">API</a> ·
