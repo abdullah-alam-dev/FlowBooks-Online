@@ -1,5 +1,21 @@
-import { Invoice, Customer, ChartOfAccount, Transaction, sequelize } from '../models/index.js';
+import { Invoice, Customer, ChartOfAccount, Transaction, TransactionEntry, sequelize } from '../models/index.js';
 import { Op } from 'sequelize';
+
+// Account-type vocabulary is canonical in the ChartOfAccount model ENUM
+// (SCREAMING_SNAKE_CASE: 'INCOME', 'EXPENSE', 'COST_OF_GOODS_SOLD', ...).
+// That is the vocabulary account creation writes (model ENUM +
+// ChartOfAccount.getAccountTypes()), the frontend sends (ChartOfAccountDrawer
+// option values), and the Aria tools query (services/aria/erpTools.js
+// ACCOUNT_GROUPS). Reporting must use the same values and groupings, or its
+// queries match nothing against real data.
+const ASSET_TYPES = ['BANK', 'ACCOUNTS_RECEIVABLE', 'OTHER_CURRENT_ASSETS', 'FIXED_ASSETS'];
+const LIABILITY_TYPES = ['ACCOUNTS_PAYABLE', 'CREDIT_CARD', 'OTHER_CURRENT_LIABILITIES', 'LONG_TERM_LIABILITIES'];
+const EQUITY_TYPES = ['EQUITY'];
+const INCOME_TYPES = ['INCOME', 'OTHER_INCOME'];
+const EXPENSE_TYPES = ['COST_OF_GOODS_SOLD', 'EXPENSE', 'OTHER_EXPENSE'];
+// Types whose natural balance is a credit (amount = credits - debits);
+// every other P&L type is debit-natured (amount = debits - credits).
+const CREDIT_NATURE_TYPES = new Set(INCOME_TYPES);
 
 class ReportingService {
   // Get Profit & Loss Report
@@ -10,7 +26,7 @@ class ReportingService {
         user_id: userId,
         is_active: true,
         account_type: {
-          [Op.in]: ['Income', 'Expense', 'Cost of Goods Sold']
+          [Op.in]: [...INCOME_TYPES, ...EXPENSE_TYPES]
         }
       },
       include: [{
@@ -39,10 +55,10 @@ class ReportingService {
       const totalCredits = parseFloat(account.TransactionEntries[0]?.dataValues.total_credits || 0);
       
       let amount = 0;
-      if (account.account_type === 'Income') {
+      if (CREDIT_NATURE_TYPES.has(account.account_type)) {
         amount = totalCredits - totalDebits; // Income is normally credit balance
       } else {
-        amount = totalDebits - totalCredits; // Expenses are normally debit balance
+        amount = totalDebits - totalCredits; // Expenses/COGS are normally debit balance
       }
 
       if (!acc[account.account_type]) {
@@ -53,12 +69,16 @@ class ReportingService {
       return acc;
     }, {});
 
-    // Calculate net income
-    const totalIncome = totals.Income || 0;
-    const totalCOGS = totals['Cost of Goods Sold'] || 0;
-    const totalExpenses = totals.Expense || 0;
+    // Calculate net income. Semantics mirror the Aria P&L
+    // (services/aria/erpTools.js): gross profit is operating income minus
+    // COGS; other income/expense flow into net income below that line.
+    const totalIncome = totals.INCOME || 0;
+    const totalCOGS = totals.COST_OF_GOODS_SOLD || 0;
+    const totalExpenses = totals.EXPENSE || 0;
+    const totalOtherIncome = totals.OTHER_INCOME || 0;
+    const totalOtherExpenses = totals.OTHER_EXPENSE || 0;
     const grossProfit = totalIncome - totalCOGS;
-    const netIncome = grossProfit - totalExpenses;
+    const netIncome = grossProfit - totalExpenses + totalOtherIncome - totalOtherExpenses;
 
     return {
       period: { startDate, endDate },
@@ -68,6 +88,8 @@ class ReportingService {
         totalCOGS,
         grossProfit,
         totalExpenses,
+        totalOtherIncome,
+        totalOtherExpenses,
         netIncome
       }
     };
@@ -83,9 +105,11 @@ class ReportingService {
       order: [['account_type', 'ASC'], ['account_number', 'ASC']]
     });
 
+    // Aggregate the canonical ENUM types into balance-sheet groups
+    // (same grouping as services/aria/erpTools.js ACCOUNT_GROUPS).
     const balances = accounts.reduce((acc, account) => {
       const balance = parseFloat(account.balance);
-      
+
       if (!acc[account.account_type]) {
         acc[account.account_type] = 0;
       }
@@ -94,9 +118,10 @@ class ReportingService {
       return acc;
     }, {});
 
-    const totalAssets = balances.Asset || 0;
-    const totalLiabilities = balances.Liability || 0;
-    const totalEquity = balances.Equity || 0;
+    const sumTypes = (types) => types.reduce((sum, type) => sum + (balances[type] || 0), 0);
+    const totalAssets = sumTypes(ASSET_TYPES);
+    const totalLiabilities = sumTypes(LIABILITY_TYPES);
+    const totalEquity = sumTypes(EQUITY_TYPES);
     const netWorth = totalAssets - totalLiabilities;
 
     return {

@@ -25,8 +25,9 @@ class InvoiceService {
 
       await Promise.all(itemPromises);
 
-      // Recalculate totals
-      await invoice.recalculateTotals();
+      // Recalculate totals (inside the same transaction, so the
+      // recalculation reads the line items just created above)
+      await invoice.recalculateTotals({ transaction });
 
       // Create accounting transaction if invoice is not draft
       if (invoiceData.status !== 'draft') {

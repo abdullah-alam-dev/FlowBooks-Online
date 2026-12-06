@@ -1,6 +1,6 @@
 import sequelize from '../config/postgres.js';
 import User from './User.js';
-import ChartOfAccount from './ChartofAccount.js';
+import ChartOfAccount from './ChartOfAccount.js';
 import Vendor from './Vendor.js';
 import ProductService from './ProductService.js';
 import Invoice from './Invoice.js';
