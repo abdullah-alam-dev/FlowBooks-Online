@@ -4,6 +4,9 @@ import dotenv from 'dotenv';
 import morgan from 'morgan';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 // Import database 
 import sequelize from './config/postgres.js';
@@ -44,10 +47,24 @@ app.use('/api/v1/reports', reportsRoutes);
 app.use('/api/v1/dashboard', dashboardRoutes);
 app.use('/api/v1/users', userRoutes);
 app.use('/api/v1/aria', ariaRoutes);
-// Root endpoint
-app.get('/', (req, res) => {
-  res.send('✅ FlowBooks Online ERP API is running...');
-});
+// Serve the built frontend (hf-space branch only) when present, so the
+// demo is self-contained: API + UI on one URL. Registered AFTER all /api
+// routes, so API traffic is never shadowed by static files.
+const frontendDist = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'frontend', 'dist');
+const frontendIndex = path.join(frontendDist, 'index.html');
+if (fs.existsSync(frontendIndex)) {
+  app.use(express.static(frontendDist));
+  // SPA fallback for non-API routes.
+  app.use((req, res, next) => {
+    if (req.path.startsWith('/api')) return next();
+    res.sendFile(frontendIndex);
+  });
+} else {
+  // Root endpoint (no frontend build present — API-only deployment)
+  app.get('/', (req, res) => {
+    res.send('✅ FlowBooks Online ERP API is running...');
+  });
+}
 
 // ----------------------------
 //  Server + Database Startup
