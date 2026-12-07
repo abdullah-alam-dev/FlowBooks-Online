@@ -8,7 +8,7 @@ npm ci        # or npm install
 npm test      # node --test tests/*.test.js  (Node 18+, no extra dependencies)
 ```
 
-Current baseline (2026-12-07): **79 tests, 79 passing, 0 failing**. The suite needs **no live PostgreSQL**.
+Current baseline (2026-12-07): **82 tests, 82 passing, 0 failing**. The suite needs **no live PostgreSQL**.
 
 Because the unit tests stub persistence, they cannot catch problems that
 only show up in real SQL (missing model associations, invalid ENUM values,

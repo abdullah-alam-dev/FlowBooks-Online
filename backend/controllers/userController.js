@@ -1,6 +1,6 @@
 import User from '../models/User.js'
 import jwt from "jsonwebtoken";
-import { createDemoCompany, deleteExpiredDemoCompanies } from "../services/DemoSeedService.js";
+import { createDemoCompany, deleteExpiredDemoCompanies, DEMO_EMAIL_DOMAIN } from "../services/DemoSeedService.js";
 
 // One-click demo: every visitor gets their own freshly seeded sample company
 // (so nobody sees anyone else's chats or data); old demo companies are removed.
@@ -42,6 +42,13 @@ const registerUserController = async (req, res) => {
       return res.status(400).json({
         success: false,
         error: "Password must be at least 8 characters",
+      });
+    }
+    // Demo companies live on a reserved domain and are deleted automatically
+    if (String(email).toLowerCase().trim().endsWith(`@${DEMO_EMAIL_DOMAIN}`)) {
+      return res.status(400).json({
+        success: false,
+        error: "This email domain is reserved for demo companies",
       });
     }
 
