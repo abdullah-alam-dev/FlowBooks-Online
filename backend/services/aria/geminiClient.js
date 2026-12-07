@@ -9,6 +9,9 @@ const REQUEST_TIMEOUT_MS = 90_000;
 const FIRST_CHUNK_TIMEOUT_MS = Number(process.env.ARIA_FIRST_CHUNK_TIMEOUT_MS) || 20_000;
 const RETRYABLE_STATUS = new Set([404, 408, 429, 500, 502, 503, 504]);
 const MAX_COOLDOWN_MS = 10 * 60_000;
+// When every model has failed, wait (once) this long at most for the first one to come off cooldown.
+// Free-tier rate limits are per minute, so this usually saves the answer.
+const MAX_WAIT_FOR_MODEL_MS = Number(process.env.ARIA_MAX_WAIT_FOR_MODEL_MS ?? 30_000);
 
 export class GeminiError extends Error {
   constructor(message, { status = 0, retryable = false, code = 'AI_ERROR', retryAfterMs = null } = {}) {
@@ -42,6 +45,18 @@ const coolDown = (model, ms) => {
   cooldowns.set(model, Date.now() + duration);
   console.warn(`[Aria] ${model} paused for ${Math.round(duration / 1000)}s`);
 };
+
+/** Milliseconds until the first model in the chain comes off cooldown (0 if one is ready). */
+const msUntilAModelIsReady = () => {
+  const now = Date.now();
+  return Math.max(0, Math.min(...getModelChain().map((m) => (cooldowns.get(m) || 0) - now)));
+};
+
+const sleep = (ms, signal) => new Promise((resolve, reject) => {
+  if (signal?.aborted) return reject(signal.reason);
+  const timer = setTimeout(resolve, ms);
+  signal?.addEventListener('abort', () => { clearTimeout(timer); reject(signal.reason); }, { once: true });
+});
 
 /** Models in preference order, skipping those on cooldown (unless every model is cooling down). */
 const availableModels = () => {
@@ -174,7 +189,8 @@ const streamTurn = async (model, request, { signal, onText, useThinking }) => {
       clearTimeout(slowTimer);
       if (chunk.error) {
         throw new GeminiError(chunk.error.message || 'AI stream error', {
-          status: chunk.error.code, retryable: !emitted && RETRYABLE_STATUS.has(chunk.error.code),
+          status: chunk.error.code, retryable: RETRYABLE_STATUS.has(chunk.error.code),
+          code: chunk.error.code === 429 ? 'AI_RATE_LIMITED' : 'AI_ERROR',
         });
       }
       if (chunk.promptFeedback?.blockReason) blockReason = chunk.promptFeedback.blockReason;
@@ -191,7 +207,8 @@ const streamTurn = async (model, request, { signal, onText, useThinking }) => {
     }
   } catch (error) {
     const normalized = normalizeError(error, turnSignal);
-    if (emitted && normalized instanceof GeminiError) normalized.retryable = false; // text already shown
+    // Part of the answer was already shown: a retry must tell the client to discard it.
+    if (emitted && normalized instanceof GeminiError) normalized.midAnswer = true;
     throw normalized;
   } finally {
     clearTimeout(slowTimer);
@@ -229,16 +246,20 @@ const carryOverContents = (baseContents, exchanges) => {
  * @param {(name:string,args:object)=>Promise<any>} options.executeTool
  * @param {(text:string)=>void} options.onText
  * @param {(name:string,args:object)=>void} [options.onToolCall]
+ * @param {()=>void} [options.onReset]  The partial answer streamed so far is discarded (a model failed
+ *                                      mid-answer and another attempt starts the answer again).
+ * @param {(ms:number)=>void} [options.onWaiting]  Every model is busy; waiting ms before one more try.
  * @param {AbortSignal} [options.signal]
  */
 export const runAgent = async ({
-  systemInstruction, contents, tools, executeTool, onText, onToolCall, signal, maxToolRounds = 6,
+  systemInstruction, contents, tools, executeTool, onText, onToolCall, onReset, onWaiting, signal, maxToolRounds = 6,
 }) => {
   if (!isGeminiConfigured()) {
-    throw new GeminiError('GEMINI_API_KEY is not set in backend/.env', { code: 'AI_NOT_CONFIGURED' });
+    throw new GeminiError('GEMINI_API_KEY is not set', { code: 'AI_NOT_CONFIGURED' });
   }
   const outerSignal = signal ?? new AbortController().signal;
-  const models = availableModels();
+  let models = availableModels();
+  let waitedForModel = false;
   let modelIndex = 0;
   let useThinking = true;
   let working = [...contents];
@@ -270,20 +291,40 @@ export const runAgent = async ({
           continue;
         }
         if (!error.retryable) throw error;
+        const canSwitch = modelIndex < models.length - 1;
 
         if (error.status === 429) coolDown(model, error.retryAfterMs ?? 60_000);
         else if (error.status === 404) coolDown(model, MAX_COOLDOWN_MS);
         else coolDown(model, 30_000);
 
-        if (modelIndex < models.length - 1) {
+        if (error.midAnswer) {
+          // The retry writes the whole answer again (from the data already fetched).
+          text = '';
+          onReset?.();
+          working = carryOverContents(contents, exchanges);
+        }
+        if (canSwitch) {
           modelIndex += 1;
           console.warn(`[Aria] ${model} failed (${error.code}: ${error.message.slice(0, 120)}); switching to ${models[modelIndex]}`);
           // Thought signatures are model-specific, so tool turns are re-sent as plain text.
           working = carryOverContents(contents, exchanges);
           continue;
         }
-        if (attempt >= 2) throw error;
-        await new Promise((resolve) => setTimeout(resolve, 1500 * (attempt + 1)));
+        if (attempt < 2) {
+          await sleep(1500 * (attempt + 1), outerSignal);
+          continue;
+        }
+        // Every model failed: wait once for the first one to come off cooldown, then start over.
+        const wait = msUntilAModelIsReady();
+        if (waitedForModel || wait > MAX_WAIT_FOR_MODEL_MS) throw error;
+        waitedForModel = true;
+        console.warn(`[Aria] all models busy; retrying in ${Math.round(wait / 1000)}s`);
+        onWaiting?.(wait);
+        await sleep(wait, outerSignal);
+        models = availableModels();
+        modelIndex = 0;
+        working = carryOverContents(contents, exchanges);
+        attempt = -1;
       }
     }
 

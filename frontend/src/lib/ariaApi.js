@@ -56,7 +56,7 @@ export const ariaApi = {
 /**
  * Sends a message and streams Aria's answer.
  * @param {{message:string, conversationId?:string|null, page?:string, signal?:AbortSignal}} params
- * @param {{onMeta?, onTool?, onToken?, onTitle?, onDone?, onError?}} handlers
+ * @param {{onMeta?, onTool?, onToken?, onReset?, onTitle?, onDone?, onError?}} handlers
  */
 export const streamChat = async ({ message, conversationId, page, signal }, handlers = {}) => {
   let response;
@@ -93,7 +93,7 @@ export const streamChat = async ({ message, conversationId, page, signal }, hand
     if (!dataLines.length) return; // heartbeat comment
     const data = JSON.parse(dataLines.join('\n'));
     const handler = {
-      meta: handlers.onMeta, tool: handlers.onTool, token: handlers.onToken,
+      meta: handlers.onMeta, tool: handlers.onTool, status: handlers.onTool, token: handlers.onToken, reset: handlers.onReset,
       title: handlers.onTitle, done: handlers.onDone, error: handlers.onError,
     }[event];
     handler?.(data);
