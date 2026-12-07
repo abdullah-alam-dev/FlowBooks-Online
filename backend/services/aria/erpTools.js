@@ -114,6 +114,7 @@ tools.get_business_overview = {
         SELECT COUNT(*) AS total,
           COUNT(*) FILTER (WHERE CAST(i.status AS text) = 'draft') AS draft,
           COUNT(*) FILTER (WHERE CAST(i.status AS text) = 'sent') AS sent,
+          COUNT(*) FILTER (WHERE CAST(i.status AS text) = 'partial') AS partially_paid,
           COUNT(*) FILTER (WHERE CAST(i.status AS text) = 'paid') AS paid,
           COUNT(*) FILTER (WHERE CAST(i.status AS text) = 'cancelled') AS cancelled,
           COUNT(*) FILTER (WHERE ${open('i')}) AS unpaid,
@@ -145,7 +146,7 @@ tools.get_business_overview = {
       invoices: invoices?.unavailable ? invoices : {
         total: int(invoices.total),
         by_status: {
-          draft: int(invoices.draft), sent: int(invoices.sent), paid: int(invoices.paid),
+          draft: int(invoices.draft), sent: int(invoices.sent), partially_paid: int(invoices.partially_paid), paid: int(invoices.paid),
           cancelled: int(invoices.cancelled), unpaid_open: int(invoices.unpaid), overdue: int(invoices.overdue),
         },
         total_billed: num(invoices.total_billed),

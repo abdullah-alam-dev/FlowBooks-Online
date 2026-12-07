@@ -6,17 +6,26 @@
 // ReportingService previously queried 'Income'/'Expense'/'Asset'/...,
 // which matches nothing against real Postgres data. These tests pin the
 // service to the canonical values and groupings.
-import { describe, it, after } from 'node:test';
+import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { Op } from 'sequelize';
 import {
   ChartOfAccount,
   ReportingService,
+  AccountingService,
   stub,
   closeDb
 } from './helpers.js';
 
 after(closeDb);
+
+// Balance-sheet fixtures below give each account an opening balance (entered
+// on the account's normal side) and no posted ledger movement.
+let restoreLedger;
+before(() => {
+  restoreLedger = stub(AccountingService, 'getLedgerNetByAccount', async () => new Map());
+});
+after(() => restoreLedger());
 
 const CANONICAL_TYPES = ChartOfAccount.getAccountTypes();
 const LEGACY_TYPES = ['Income', 'Expense', 'Cost of Goods Sold', 'Asset', 'Liability', 'Equity'];
@@ -50,7 +59,7 @@ describe('ReportingService vocabulary (canonical ENUM values)', () => {
   it('P&L computes on canonical types, incl. OTHER_INCOME / OTHER_EXPENSE below gross profit', async () => {
     const account = (account_type, total_debits, total_credits) => ({
       account_type,
-      TransactionEntries: [{ dataValues: { total_debits, total_credits } }]
+      TransactionEntries: [{ debit_amount: total_debits, credit_amount: total_credits }]
     });
     const restore = stub(ChartOfAccount, 'findAll', async () => [
       account('INCOME', '100', '5100'), // 5000 (credit nature)
@@ -75,16 +84,16 @@ describe('ReportingService vocabulary (canonical ENUM values)', () => {
 
   it('balance sheet groups every canonical asset/liability type and ignores P&L types', async () => {
     const restore = stub(ChartOfAccount, 'findAll', async () => [
-      { account_type: 'BANK', balance: '1000.00' },
-      { account_type: 'ACCOUNTS_RECEIVABLE', balance: '200.00' },
-      { account_type: 'OTHER_CURRENT_ASSETS', balance: '0.00' },
-      { account_type: 'FIXED_ASSETS', balance: '300.00' },
-      { account_type: 'ACCOUNTS_PAYABLE', balance: '250.00' },
-      { account_type: 'CREDIT_CARD', balance: '50.00' },
-      { account_type: 'OTHER_CURRENT_LIABILITIES', balance: '0.00' },
-      { account_type: 'LONG_TERM_LIABILITIES', balance: '100.00' },
-      { account_type: 'EQUITY', balance: '1100.00' },
-      { account_type: 'INCOME', balance: '9999.00' } // P&L type: must not leak into the sheet
+      { account_type: 'BANK', opening_balance: '1000.00' },
+      { account_type: 'ACCOUNTS_RECEIVABLE', opening_balance: '200.00' },
+      { account_type: 'OTHER_CURRENT_ASSETS', opening_balance: '0.00' },
+      { account_type: 'FIXED_ASSETS', opening_balance: '300.00' },
+      { account_type: 'ACCOUNTS_PAYABLE', opening_balance: '250.00' },
+      { account_type: 'CREDIT_CARD', opening_balance: '50.00' },
+      { account_type: 'OTHER_CURRENT_LIABILITIES', opening_balance: '0.00' },
+      { account_type: 'LONG_TERM_LIABILITIES', opening_balance: '100.00' },
+      { account_type: 'EQUITY', opening_balance: '1100.00' },
+      { account_type: 'INCOME', opening_balance: '9999.00' } // P&L type: not an asset/liability/equity account
     ]);
     try {
       const sheet = await ReportingService.getBalanceSheet(1, '2026-12-31');
@@ -92,7 +101,9 @@ describe('ReportingService vocabulary (canonical ENUM values)', () => {
       assert.equal(sheet.totals.totalLiabilities, 400); // 250 + 50 + 0 + 100
       assert.equal(sheet.totals.totalEquity, 1100);
       assert.equal(sheet.totals.netWorth, 1100);
-      assert.equal(sheet.isBalanced, true); // 1500 = 400 + 1100
+      // Income is not an asset or liability; it reaches equity only as net income to date
+      assert.equal(sheet.totals.netIncomeToDate, 9999);
+      assert.ok(sheet.accounts.every((a) => a.account_type !== 'INCOME'));
     } finally {
       restore();
     }
