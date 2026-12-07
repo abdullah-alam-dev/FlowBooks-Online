@@ -151,6 +151,8 @@ export default function useAriaChat({ page, initialConversationId = null } = {})
             tools: m.tools.some((t) => t.label === tool.label) ? m.tools : [...m.tools, tool],
           })),
           onToken: ({ text: chunk }) => updateMessage(assistantId, (m) => ({ content: m.content + chunk, status: 'streaming' })),
+          // The AI service failed mid-answer; the answer is being written again from the start.
+          onReset: () => updateMessage(assistantId, { content: '', status: 'thinking' }),
           onTitle: ({ conversation_id: id, title: newTitle }) => {
             if (id === conversationIdRef.current) setTitle(newTitle);
             setConversations((prev) => prev.map((c) => (c.id === id ? { ...c, title: newTitle } : c)));
@@ -214,7 +216,7 @@ export default function useAriaChat({ page, initialConversationId = null } = {})
         if (cancelled) return;
         setStatus(s);
         if (!s.enabled) {
-          setNotice({ type: 'config', message: 'Aria is not configured yet. Add GEMINI_API_KEY to backend/.env and restart the backend.' });
+          setNotice({ type: 'config', message: 'Aria is not available on this server yet: no Gemini API key is configured (GEMINI_API_KEY).' });
         }
       })
       .catch((error) => {
