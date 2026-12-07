@@ -7,6 +7,7 @@ import DashbaordLayout from './pages/admin/DashbaordLayout'
 import Invoices from './pages/admin/Invoices'
 import Transactions from './pages/admin/Transactions'
 import AriaPage from './pages/admin/AriaPage'
+import ComingSoon from './pages/admin/ComingSoon'
 
 
 function App() {
@@ -19,6 +20,8 @@ function App() {
           <Route path="invoices" element={<Invoices />} />
           <Route path="chartofaccounts" element={<Transactions />} />
           <Route path="aria" element={<AriaPage />} />
+          {/* Sidebar items whose screens are not built yet */}
+          <Route path="*" element={<ComingSoon />} />
         </Route>
         {/* User Management */}
         <Route path='/register' element={<RegisterPage />} />

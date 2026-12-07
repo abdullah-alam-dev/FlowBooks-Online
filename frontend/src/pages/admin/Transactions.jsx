@@ -51,7 +51,7 @@ function Transactions() {
     };
 
     // Handle account creation callback
-    const handleAccountCreated = (newAccount) => {
+    const handleAccountCreated = () => {
         // Refresh the accounts list
         fetchAccounts();
     };
@@ -273,7 +273,7 @@ function Transactions() {
                                         </thead>
                                         <tbody className="bg-white divide-y divide-gray-400">
                                             {currentAccounts.length > 0 ? (
-                                                currentAccounts.map((account, index) => (
+                                                currentAccounts.map((account) => (
                                                     <tr key={account.id} className="hover:bg-gray-50">
                                                         <td className="px-2 h-10 border-r border-gray-200 whitespace-nowrap text-[13px] text-gray-500">
                                                             <input
