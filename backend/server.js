@@ -4,6 +4,9 @@ import dotenv from 'dotenv';
 import morgan from 'morgan';
 import cookieParser from 'cookie-parser';
 import cors from 'cors';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
 
 // Import database 
 import sequelize from './config/postgres.js';
@@ -44,10 +47,27 @@ app.use('/api/v1/reports', reportsRoutes);
 app.use('/api/v1/dashboard', dashboardRoutes);
 app.use('/api/v1/users', userRoutes);
 app.use('/api/v1/aria', ariaRoutes);
-// Root endpoint
-app.get('/', (req, res) => {
-  res.send('✅ FlowBooks Online ERP API is running...');
+// Unknown API routes get a JSON 404 (not the website)
+app.use('/api', (req, res) => {
+  res.status(404).json({ success: false, error: 'Not found' });
 });
+
+// Website: when the frontend has been built (frontend/dist, as in the Render
+// deploy), serve it from this same server so the browser talks to the API on
+// the same origin; any other GET falls back to index.html for client routing.
+const websiteDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../frontend/dist');
+if (fs.existsSync(path.join(websiteDir, 'index.html'))) {
+  app.use(express.static(websiteDir));
+  app.use((req, res, next) => {
+    if (req.method !== 'GET') return next();
+    res.sendFile(path.join(websiteDir, 'index.html'));
+  });
+} else {
+  // Root endpoint (API only)
+  app.get('/', (req, res) => {
+    res.send('✅ FlowBooks Online ERP API is running...');
+  });
+}
 
 // ----------------------------
 //  Server + Database Startup

@@ -1,4 +1,6 @@
-# One-click deployment to Render (https://render.com): database + API + website.
+# One-click deployment to Render (https://render.com): database + one web service
+# that serves both the API (/api/v1) and the website, so the browser talks to the
+# API on the same origin (no CORS or API-URL configuration needed).
 # Use the "Deploy to Render" button in README.md. You will be asked for GEMINI_API_KEY.
 databases:
   - name: flowbooks-db
@@ -8,12 +10,11 @@ databases:
 
 services:
   - type: web
-    name: flowbooks-api
+    name: flowbooks
     runtime: node
-    rootDir: backend
     plan: free
-    buildCommand: npm install
-    startCommand: node server.js
+    buildCommand: cd backend && npm ci --omit=dev && cd ../frontend && npm ci --include=dev && npm run build
+    startCommand: node backend/server.js
     healthCheckPath: /
     envVars:
       - key: PG_URL
@@ -26,27 +27,8 @@ services:
         value: 7d
       - key: NODE_ENV
         value: production
+      # The website calls the API on the same origin
+      - key: VITE_BASE_URL
+        value: /api/v1
       - key: GEMINI_API_KEY
         sync: false
-      - key: FRONTEND_HOST
-        fromService:
-          type: web
-          name: flowbooks-web
-          property: host
-
-  - type: web
-    name: flowbooks-web
-    runtime: static
-    rootDir: frontend
-    buildCommand: npm install && npm run build
-    staticPublishPath: dist
-    routes:
-      - type: rewrite
-        source: /*
-        destination: /index.html
-    envVars:
-      - key: VITE_API_HOST
-        fromService:
-          type: web
-          name: flowbooks-api
-          property: host
