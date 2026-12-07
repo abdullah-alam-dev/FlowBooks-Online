@@ -1,4 +1,13 @@
-import { ChartOfAccount } from '../models/index.js';
+import { ChartOfAccount, sequelize } from '../models/index.js';
+import { DEBIT_NATURE_TYPES } from './AccountingService.js';
+
+// The running balance is maintained by the ledger (debit-positive: debits add,
+// credits subtract), so it is never taken from the client. It starts at the
+// opening balance, which the user enters on the account's normal side.
+const debitSideOpening = (accountType, openingBalance) => {
+  const opening = parseFloat(openingBalance || 0);
+  return DEBIT_NATURE_TYPES.has(accountType) ? opening : -opening;
+};
 
 class ChartOfAccountsService {
   // Get all accounts for user
@@ -28,6 +37,8 @@ class ChartOfAccountsService {
 
   // Create new account
   async createAccount(accountData) {
+    const { id: _id, balance: _balance, ...data } = accountData;
+    accountData = data;
     const { user_id, account_number } = accountData;
     
     // Check if account number already exists for this user
@@ -39,7 +50,24 @@ class ChartOfAccountsService {
       throw new Error('Account number already exists for this user');
     }
 
-    return await ChartOfAccount.create(accountData);
+    await this.assertParentAccount(accountData.parent_account_id, user_id);
+
+    return await ChartOfAccount.create({
+      ...accountData,
+      balance: debitSideOpening(accountData.account_type, accountData.opening_balance)
+    });
+  }
+
+  // A parent account must belong to the same company
+  async assertParentAccount(parentAccountId, userId, accountId = null) {
+    if (parentAccountId === undefined || parentAccountId === null) return;
+    if (accountId !== null && Number(parentAccountId) === Number(accountId)) {
+      throw new Error('An account cannot be its own parent');
+    }
+    const parent = await ChartOfAccount.findOne({ where: { id: parentAccountId, user_id: userId } });
+    if (!parent) {
+      throw new Error('Parent account not found');
+    }
   }
 
   // Update account
@@ -52,7 +80,17 @@ class ChartOfAccountsService {
       throw new Error('Account not found');
     }
 
-    return await account.update(updateData);
+    const { id: _id, user_id: _userId, balance: _balance, ...changes } = updateData;
+    await this.assertParentAccount(changes.parent_account_id, userId, account.id);
+
+    // Keep the running balance consistent when the type or opening balance changes
+    const accountType = changes.account_type ?? account.account_type;
+    const openingBalance = changes.opening_balance ?? account.opening_balance;
+    changes.balance = parseFloat(account.balance)
+      - debitSideOpening(account.account_type, account.opening_balance)
+      + debitSideOpening(accountType, openingBalance);
+
+    return await account.update(changes);
   }
 
   // Get account types summary

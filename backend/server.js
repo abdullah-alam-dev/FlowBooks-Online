@@ -54,20 +54,30 @@ app.get('/', (req, res) => {
 // ----------------------------
 (async () => {
   try {
+    // Login tokens cannot be signed without a secret (register/login would fail)
+    if (!process.env.JWT_SECRET) {
+      throw new Error('JWT_SECRET is not set. Add a long random value to backend/.env');
+    }
+
     // ✅ Connect PostgreSQL
     await sequelize.authenticate(); // <-- CORRECT
 
-    // ✅ Create any missing tables (existing tables and data are never changed)
+    // ✅ Create any missing tables (existing data is never changed; sync() only
+    // adds missing tables, ENUM values such as invoice status 'partial', and indexes)
     const models = await import('./models/index.js');
     for (const name of ['User', 'ChartOfAccount', 'Customer', 'Vendor', 'ProductService', 'Invoice', 'InvoiceItem', 'Transaction', 'TransactionEntry']) {
       await models[name].sync();
     }
+    // Databases created by older versions made invoice numbers unique across ALL
+    // companies, so a second company could never issue INV-0001. Uniqueness is
+    // now per company (index on user_id + invoice_number, created by sync above).
+    await sequelize.query('ALTER TABLE invoices DROP CONSTRAINT IF EXISTS invoices_invoice_number_key');
 
     // ✅ Prepare Aria AI assistant (knowledge base + conversation tables)
     await initAria();
 
     // ✅ Start Server
-    const PORT = process.env.PORT || 8000;
+    const PORT = process.env.PORT || 8080;
     app.listen(PORT, () => {
       console.log(`🚀 Server is running at PORT ${PORT}`.bgYellow);
     });

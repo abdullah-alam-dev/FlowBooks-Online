@@ -2,6 +2,7 @@
 // AccountingService transaction construction / balance updates / trial balance.
 import { describe, it, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { Op } from 'sequelize';
 import {
   Transaction,
   TransactionEntry,
@@ -120,7 +121,9 @@ describe('AccountingService.createTransaction', () => {
         id,
         balance: '0.00',
         update: async (vals) => balanceUpdates.push({ id, balance: vals.balance })
-      }))
+      })),
+      // Both accounts belong to user 1
+      stub(ChartOfAccount, 'count', async () => 2)
     ];
     try {
       const tx = await AccountingService.createTransaction(
@@ -140,6 +143,65 @@ describe('AccountingService.createTransaction', () => {
         { id: 1, balance: 75 },
         { id: 2, balance: -75 }
       ]);
+    } finally {
+      restores.forEach((r) => r());
+    }
+  });
+
+  it("rejects lines posted to another company's account, with rollback", async () => {
+    const fake = makeFakeDbTransaction();
+    let countWhere;
+    let createCalled = false;
+    const restores = [
+      stubSequelizeTransaction(fake),
+      stub(Transaction, 'create', async () => {
+        createCalled = true;
+        return { id: 1 };
+      }),
+      // Only one of the two accounts belongs to user 1
+      stub(ChartOfAccount, 'count', async (options) => {
+        countWhere = options.where;
+        return 1;
+      })
+    ];
+    try {
+      await assert.rejects(
+        AccountingService.createTransaction(
+          { user_id: 1, transaction_type: 'journal', total_amount: 50 },
+          [
+            { account_id: 1, debit_amount: 50, credit_amount: 0 },
+            { account_id: 99, debit_amount: 0, credit_amount: 50 }
+          ]
+        ),
+        /Account not found/
+      );
+      assert.equal(countWhere.user_id, 1);
+      assert.equal(createCalled, false);
+      assert.equal(fake.calls.rollback, 1);
+    } finally {
+      restores.forEach((r) => r());
+    }
+  });
+
+  it("uses the caller's DB transaction without committing it", async () => {
+    const outer = makeFakeDbTransaction();
+    const restores = [
+      stub(Transaction, 'create', async (data) => ({ id: 5, ...data })),
+      stub(TransactionEntry, 'create', async (data) => data),
+      stub(ChartOfAccount, 'findByPk', async () => null),
+      stub(ChartOfAccount, 'count', async () => 2)
+    ];
+    try {
+      await AccountingService.createTransaction(
+        { user_id: 1, transaction_type: 'journal', total_amount: 10 },
+        [
+          { account_id: 1, debit_amount: 10, credit_amount: 0 },
+          { account_id: 2, debit_amount: 0, credit_amount: 10 }
+        ],
+        { transaction: outer.tx }
+      );
+      assert.equal(outer.calls.commit, 0);
+      assert.equal(outer.calls.rollback, 0);
     } finally {
       restores.forEach((r) => r());
     }
@@ -195,8 +257,9 @@ describe('AccountingService invoice/payment entry construction', () => {
         balance: '0.00',
         update: async () => {}
       })),
-      // Accounts Receivable resolves to account 7 for these tests.
-      stub(AccountingService, 'getAccountIdByType', async () => 7)
+      stub(ChartOfAccount, 'count', async (options) => options.where.id[Op.in].length),
+      // Accounts Receivable resolves to account 7, Sales Tax Payable to 8.
+      stub(AccountingService, 'getAccountIdByType', async (userId, name) => (name === 'Sales Tax Payable' ? 8 : 7))
     ];
     return { created, restores };
   }
@@ -218,6 +281,44 @@ describe('AccountingService invoice/payment entry construction', () => {
       assert.equal(Number(debit.debit_amount), 100);
       const creditTotal = created.reduce((s, e) => s + Number(e.credit_amount), 0);
       assert.equal(creditTotal, 100);
+    } finally {
+      restores.forEach((r) => r());
+    }
+  });
+
+  it('credits line totals to income and the tax to Sales Tax Payable, balancing the A/R debit', async () => {
+    const { created, restores } = captureEntries();
+    try {
+      // 90.00 @ 5% tax (4.50) + 200.00 @ 17% tax (34.00) = 328.50
+      await AccountingService.createInvoiceTransaction(
+        1,
+        { total_amount: '328.50', invoice_date: '2026-12-01', invoice_number: 'INV-0002' },
+        [
+          { account_id: 11, line_total: '90.00', tax_rate: '5', description: 'Consulting' },
+          { account_id: 12, line_total: '200.00', tax_rate: '17', description: 'Hosting' }
+        ]
+      );
+      assert.equal(created.length, 4);
+      assert.equal(Number(created.find((e) => e.account_id === 7).debit_amount), 328.5);
+      assert.equal(Number(created.find((e) => e.account_id === 11).credit_amount), 90);
+      assert.equal(Number(created.find((e) => e.account_id === 12).credit_amount), 200);
+      assert.equal(Number(created.find((e) => e.account_id === 8).credit_amount), 38.5);
+    } finally {
+      restores.forEach((r) => r());
+    }
+  });
+
+  it('rejects an invoice line without an income account', async () => {
+    const { restores } = captureEntries();
+    try {
+      await assert.rejects(
+        AccountingService.createInvoiceTransaction(
+          1,
+          { total_amount: '10.00', invoice_date: '2026-12-01', invoice_number: 'INV-0003' },
+          [{ line_total: '10.00', description: 'No account' }]
+        ),
+        /needs an income account/
+      );
     } finally {
       restores.forEach((r) => r());
     }
@@ -255,33 +356,67 @@ describe('AccountingService invoice/payment entry construction', () => {
 });
 
 describe('AccountingService.getTrialBalance', () => {
-  it('aggregates positive balances as debits and negative as credits', async () => {
-    const restore = stub(ChartOfAccount, 'findAll', async () => [
-      { balance: '250.00' },
-      { balance: '-100.00' },
-      { balance: '0.00' },
-      { balance: '50.00' }
-    ]);
+  function stubLedger(accounts, ledger) {
+    return [
+      stub(ChartOfAccount, 'findAll', async () => accounts),
+      stub(AccountingService, 'getLedgerNetByAccount', async () => new Map(Object.entries(ledger).map(([k, v]) => [Number(k), v])))
+    ];
+  }
+
+  it('puts debit-side balances in the debit column and credit-side ones in the credit column', async () => {
+    const restores = stubLedger(
+      [
+        { id: 1, account_type: 'BANK', opening_balance: '0.00' },
+        { id: 2, account_type: 'ACCOUNTS_RECEIVABLE', opening_balance: '0.00' },
+        { id: 3, account_type: 'INCOME', opening_balance: '0.00' },
+        { id: 4, account_type: 'OTHER_CURRENT_LIABILITIES', opening_balance: '0.00' }
+      ],
+      // Invoice 110 (100 + 10 tax), then 40 received: debits - credits per account
+      { 1: 40, 2: 70, 3: -100, 4: -10 }
+    );
     try {
-      const tb = await AccountingService.getTrialBalance(1);
-      assert.equal(tb.totals.debits, 300);
-      assert.equal(tb.totals.credits, 100);
-      assert.equal(tb.isBalanced, false);
+      const tb = await AccountingService.getTrialBalance(1, '2026-12-31');
+      assert.equal(tb.totals.debits, 110);
+      assert.equal(tb.totals.credits, 110);
+      assert.equal(tb.isBalanced, true);
+      assert.equal(tb.accounts.find((a) => a.id === 3).credit, 100);
     } finally {
-      restore();
+      restores.forEach((r) => r());
     }
   });
 
-  it('reports isBalanced when debit and credit totals match', async () => {
-    const restore = stub(ChartOfAccount, 'findAll', async () => [
-      { balance: '100.00' },
-      { balance: '-100.00' }
-    ]);
+  it("includes opening balances on each account's normal side", async () => {
+    const restores = stubLedger(
+      [
+        { id: 1, account_type: 'BANK', opening_balance: '500.00' },
+        { id: 2, account_type: 'LONG_TERM_LIABILITIES', opening_balance: '200.00' },
+        { id: 3, account_type: 'EQUITY', opening_balance: '300.00' }
+      ],
+      {}
+    );
     try {
-      const tb = await AccountingService.getTrialBalance(1);
+      const tb = await AccountingService.getTrialBalance(1, '2026-12-31');
+      assert.equal(tb.totals.debits, 500);
+      assert.equal(tb.totals.credits, 500);
       assert.equal(tb.isBalanced, true);
     } finally {
-      restore();
+      restores.forEach((r) => r());
+    }
+  });
+
+  it('flags an unbalanced trial balance', async () => {
+    const restores = stubLedger(
+      [
+        { id: 1, account_type: 'BANK', opening_balance: '250.00' },
+        { id: 2, account_type: 'EQUITY', opening_balance: '100.00' }
+      ],
+      {}
+    );
+    try {
+      const tb = await AccountingService.getTrialBalance(1, '2026-12-31');
+      assert.equal(tb.isBalanced, false);
+    } finally {
+      restores.forEach((r) => r());
     }
   });
 });

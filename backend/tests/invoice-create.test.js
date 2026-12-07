@@ -13,6 +13,7 @@ import {
   stub,
   makeFakeDbTransaction,
   stubSequelizeTransaction,
+  models,
   closeDb
 } from './helpers.js';
 
@@ -49,7 +50,7 @@ async function buildItem(fields) {
 }
 
 describe('InvoiceService.createInvoice', () => {
-  function setup({ status = 'sent', itemError = null } = {}) {
+  function setup({ status = 'sent', itemError = null, customer = { id: 1, user_id: 1 } } = {}) {
     const fake = makeFakeDbTransaction();
     const createdItems = [];
     const accountingCalls = [];
@@ -59,6 +60,8 @@ describe('InvoiceService.createInvoice', () => {
       stubSequelizeTransaction(fake),
       // No previous invoice -> generateInvoiceNumber returns INV-0001.
       stub(Invoice, 'findOne', async () => null),
+      // The customer lookup is scoped to the invoicing company
+      stub(models.Customer, 'findOne', async () => customer),
       stub(Invoice, 'create', async (data) => {
         createdInvoice = fakeInvoiceInstance(data);
         return createdInvoice;
@@ -109,8 +112,48 @@ describe('InvoiceService.createInvoice', () => {
       // Accounting transaction is created from the recalculated total.
       assert.equal(ctx.accountingCalls.length, 1);
       assert.equal(Number(ctx.accountingCalls[0][1].total_amount), 328.5);
+      // Posting uses the created items (server-computed line totals), not the raw request
+      assert.deepEqual(ctx.accountingCalls[0][2].map((i) => Number(i.line_total)), [90, 200]);
       assert.equal(ctx.fake.calls.commit, 1);
       assert.equal(ctx.fake.calls.rollback, 0);
+    } finally {
+      ctx.restores.forEach((r) => r());
+    }
+  });
+
+  it("rejects another company's customer and creates nothing", async () => {
+    const ctx = setup({ customer: null });
+    try {
+      await assert.rejects(
+        InvoiceService.createInvoice(
+          { user_id: 1, customer_id: 99, status: 'sent', invoice_date: '2026-12-01', due_date: '2026-12-31' },
+          lineItems
+        ),
+        /Customer not found/
+      );
+      assert.equal(ctx.createdInvoice, null);
+      assert.equal(ctx.fake.calls.rollback, 1);
+    } finally {
+      ctx.restores.forEach((r) => r());
+    }
+  });
+
+  it('rejects an invoice without line items', async () => {
+    await assert.rejects(
+      InvoiceService.createInvoice({ user_id: 1, customer_id: 1, status: 'sent' }, []),
+      /at least one line item/
+    );
+  });
+
+  it('ignores client-supplied amounts', async () => {
+    const ctx = setup();
+    try {
+      const invoice = await InvoiceService.createInvoice(
+        { user_id: 1, customer_id: 1, status: 'sent', invoice_date: '2026-12-01', due_date: '2026-12-31', total_amount: 1, amount_paid: 999, balance_due: 0 },
+        [{ description: 'Free?', quantity: 2, unit_price: 0, line_total: 500, account_id: 11 }]
+      );
+      assert.equal(Number(invoice.amount_paid), 0);
+      assert.equal(Number(invoice.total_amount), 0); // 2 x 0, not the client's 500
     } finally {
       ctx.restores.forEach((r) => r());
     }
