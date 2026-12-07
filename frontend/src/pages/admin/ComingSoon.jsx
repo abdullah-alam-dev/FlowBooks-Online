@@ -17,7 +17,7 @@ function ComingSoon({ title }) {
         "show my unpaid invoices" or "who owes me the most?".
       </p>
       <Link
-        to="/admin/aria"
+        to="/aria"
         className="inline-flex items-center mt-6 px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-sm hover:bg-blue-700"
       >
         <Sparkles className="w-4 h-4 mr-2" />

@@ -68,7 +68,7 @@ function AriaMessage({ message, onRetry, compact = false }) {
 
   if (message.role === 'user') {
     return (
-      <div className="flex justify-end">
+      <div className="flex justify-end" data-role="user">
         <div
           dir={urdu ? 'rtl' : 'auto'}
           className={`max-w-[85%] whitespace-pre-wrap break-words rounded-2xl rounded-ee-sm bg-blue-600 px-3.5 py-2 text-white ${textClass}`}
@@ -89,7 +89,7 @@ function AriaMessage({ message, onRetry, compact = false }) {
   };
 
   return (
-    <div className="flex items-start gap-2.5">
+    <div className="flex items-start gap-2.5" data-role="assistant" data-status={message.status}>
       <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-sm">
         <Sparkles className="h-3.5 w-3.5" />
       </div>

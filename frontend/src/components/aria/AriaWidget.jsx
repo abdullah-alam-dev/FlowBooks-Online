@@ -23,7 +23,7 @@ export default function AriaWidget() {
 
   const openFullPage = () => {
     setOpen(false);
-    navigate(chat.conversationId ? `/admin/aria?c=${chat.conversationId}` : '/admin/aria');
+    navigate(chat.conversationId ? `/aria?c=${chat.conversationId}` : '/aria');
   };
 
   const headerButton = 'rounded-md p-1.5 text-white/80 transition-colors hover:bg-white/15 hover:text-white';

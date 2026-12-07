@@ -80,7 +80,7 @@ const DashboardLayout = ({ children }) => {
     { name: "Expenses", href: "/admin/expenses", icon: CreditCard, current: location.pathname === "/admin/expenses" },
     { name: "Reports", href: "/admin/reports", icon: BarChart3, current: location.pathname === "/admin/reports" },
     { name: "Settings", href: "/admin/settings", icon: Settings, current: location.pathname === "/admin/settings" },
-    { name: "Aria AI", href: "/admin/aria", icon: Sparkles, current: location.pathname === "/admin/aria" },
+    { name: "Aria AI", href: "/aria", icon: Sparkles, current: false },
   ];
 
   // Transactions menu items
@@ -643,7 +643,7 @@ const DashboardLayout = ({ children }) => {
       </div>
 
       {/* Aria AI assistant — floating on every admin screen except its own full page */}
-      {location.pathname !== "/admin/aria" && <AriaWidget />}
+      <AriaWidget />
     </div>
   );
 };
