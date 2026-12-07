@@ -92,6 +92,8 @@ if (fs.existsSync(path.join(websiteDir, 'index.html'))) {
     // companies, so a second company could never issue INV-0001. Uniqueness is
     // now per company (index on user_id + invoice_number, created by sync above).
     await sequelize.query('ALTER TABLE invoices DROP CONSTRAINT IF EXISTS invoices_invoice_number_key');
+    // Same for product/service SKUs (now unique per company via user_id + sku).
+    await sequelize.query('ALTER TABLE products_services DROP CONSTRAINT IF EXISTS products_services_sku_key');
 
     // ✅ Prepare Aria AI assistant (knowledge base + conversation tables)
     await initAria();
