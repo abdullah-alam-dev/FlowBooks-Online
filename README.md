@@ -24,14 +24,14 @@ in <b>English</b>, <b>Roman Urdu</b> or <b>اردو</b>.
 <a href="https://abdullah-code-causa-ai.hf.space/flowbooks"><b>▶ Live demo</b></a> ·
 <a href="#-meet-aria">Meet Aria</a> ·
 <a href="#-see-it-in-action">Screenshots</a> ·
-
-> **Live demo:** https://abdullah-code-causa-ai.hf.space/flowbooks — register a free account and try it (your data lives in its own workspace). Aria's AI chat activates when a Gemini API key is configured on the server.
 <a href="#-how-aria-thinks">How it works</a> ·
 <a href="#-quick-start">Quick start</a> ·
 <a href="#-api">API</a> ·
 <a href="#-project-structure">Structure</a>
 
 </div>
+
+> **Live demo:** https://abdullah-code-causa-ai.hf.space/flowbooks — register a free account and try it (your data lives in its own workspace). Aria's AI chat activates when a Gemini API key is configured on the server.
 
 ---
 
@@ -208,8 +208,9 @@ erDiagram
 
 * **14 account types** — Bank, A/R, Other Current Assets, Fixed Assets, A/P, Credit Card, Current &amp; Long-Term Liabilities, Equity, Income, COGS, Expense, Other Income, Other Expense — each with QuickBooks-style detail types.
 * **Hierarchical chart of accounts** with sub-accounts and opening balances.
-* **Invoices** with line items, discounts, tax rates, auto-numbering (`INV-0001…`), due dates and statuses (draft → sent → paid / overdue / cancelled).
-* **Automatic posting** — issuing an invoice debits A/R and credits income; recording a payment debits the bank and credits A/R.
+* **Invoices** with line items, discounts, tax rates, per-company auto-numbering (`INV-0001…`), due dates and statuses (draft → sent → partial → paid / overdue / cancelled).
+* **Automatic posting** — issuing an invoice debits A/R, credits each line's income account and credits the tax to *Sales Tax Payable*; recording a payment debits the bank and credits A/R. (Create an Accounts Receivable account first, plus a liability account named **Sales Tax Payable** if you charge tax.)
+* **Reports API** — P&amp;L, balance sheet (including net income to date) and trial balance as of any date, built from opening balances plus posted ledger entries.
 * **Multi-tenant** — every company sees only its own books.
 * Cash or accrual basis, configurable fiscal year, currency and timezone per company.
 
@@ -217,13 +218,13 @@ erDiagram
 
 ## ✦ Deploy in one click
 
-The repo ships with a [Render Blueprint](render.yaml) that provisions **PostgreSQL + the API + the website** together.
+The repo ships with a [Render Blueprint](render.yaml) that provisions **PostgreSQL** and **one web service** that serves both the API and the website (same origin, so no CORS or API-URL setup).
 
 1. Click **Deploy to Render** at the top of this page (sign in with GitHub).
 2. Paste your `GEMINI_API_KEY` when asked, then click **Apply**.
-3. In a few minutes your own FlowBooks is live at `https://flowbooks-web.onrender.com` (or similar).
+3. In a few minutes your own FlowBooks is live at `https://flowbooks.onrender.com` (or similar).
 
-> Free Render services sleep when idle, so the first visit after a while can take up to a minute to wake up.
+> Free Render services sleep when idle, so the first visit after a while can take up to a minute to wake up. Render's free PostgreSQL databases expire after a limited time; upgrade the database plan to keep your data.
 
 ---
 
@@ -244,6 +245,8 @@ cd backend
 cp .env.example .env          # then fill in your DB password, a JWT secret and GEMINI_API_KEY
 npm install
 npm run server                # → http://localhost:8080  (tables are created automatically)
+npm test                      # unit tests (no database needed)
+npm run smoke                 # optional: end-to-end API checks against the running server
 
 # 4 · Frontend (new terminal)
 cd ../frontend
@@ -267,7 +270,8 @@ Open **http://localhost:5173/register**, create your company, and click the ✦ 
 | `GEMINI_FALLBACK_MODELS` | backend | Comma-separated fallbacks (default `gemini-3.5-flash,gemini-2.5-flash`) |
 | `ARIA_RATE_LIMIT_PER_MINUTE` | backend | Messages per user per minute (default `20`) |
 | `ARIA_DEBUG` | backend | `1` logs model timings and tool calls |
-| `VITE_BASE_URL` | frontend | API base URL, e.g. `http://localhost:8080/api/v1` |
+| `CORS_ORIGIN` | backend | Extra allowed website origins, comma-separated (`http://localhost:5173` is always allowed) |
+| `VITE_BASE_URL` | frontend | API base URL, e.g. `http://localhost:8080/api/v1` (`/api/v1` when the backend serves the built website) |
 
 </details>
 
@@ -310,7 +314,7 @@ Request body: `{ "message": "…", "conversation_id": "optional-uuid", "page": "
 
 | Resource | Endpoints |
 |---|---|
-| Users | `POST /users/register` · `POST /users/login` · `GET/PUT /users/me` · `POST /users/logout` |
+| Users | `POST /users/register` · `POST /users/login` · `GET/PUT /users/me` · `POST /users/logout` (each company can only see and edit itself) |
 | Chart of accounts | `GET/POST /accounts` · `GET /accounts/summary` · `GET/PUT/DELETE /accounts/:id` |
 | Customers | `GET/POST /customers` · `GET/PUT/DELETE /customers/:id` |
 | Invoices | `GET/POST /invoices` · `GET /invoices/stats` · `GET/PUT /invoices/:id` · `POST /invoices/:id/payment` |
