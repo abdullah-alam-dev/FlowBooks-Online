@@ -8,8 +8,7 @@ npm ci        # or npm install
 npm test      # node --test tests/*.test.js  (Node 18+, no extra dependencies)
 ```
 
-Current baseline (2026-12-07): **59 tests, 59 passing, 0 failing**
-across 16 suites. The suite needs **no live PostgreSQL**.
+Current baseline (2026-12-07): **79 tests, 79 passing, 0 failing**. The suite needs **no live PostgreSQL**.
 
 Because the unit tests stub persistence, they cannot catch problems that
 only show up in real SQL (missing model associations, invalid ENUM values,
@@ -18,9 +17,20 @@ flows against a running backend and a real database:
 
 ```bash
 npm run server   # terminal 1 (uses backend/.env; point it at a development database)
-npm run smoke    # terminal 2: 43 checks — auth, accounts, customers, invoices
+npm run smoke    # terminal 2: 49 checks — auth, accounts, customers, invoices
                  # (tax, discount, partial payment, draft -> sent), P&L, balance
-                 # sheet, trial balance, A/R aging, dashboard, tenant isolation
+                 # sheet, trial balance, A/R aging, dashboard, tenant isolation,
+                 # one-click demo companies (seeded books balance, isolated)
+```
+
+Aria itself was tested against the real Gemini models (about 40 chat turns on
+a seeded demo company: all 13 tools, every figure compared with the reports
+API, multi-turn context, English / Roman Urdu / Urdu, prompt injection,
+system-prompt and cross-company requests, error paths) and in headless
+Microsoft Edge (one-click demo, streaming, status chips, tables, RTL Urdu,
+Stop, reload, history, mobile, sign-out). Those runs need a real API key, so
+they are not part of `npm test`; the failure paths they exposed are covered by
+the mocked Gemini tests below.
 ```
 
 ## How it works without a database
@@ -42,6 +52,9 @@ real production code.
 | Invoice math | `tests/invoice-math.test.js` | `InvoiceItem` line-total hook (qty × price, discount, cent rounding, tax excluded from line total); `calculateTotalWithTax` splits; `Invoice.generateInvoiceNumber` sequencing (INV-0001 → INV-0010 → INV-1000); `Invoice.addPayment` accumulation; `InvoiceService.recordPayment` (full → `paid`, partial → `partial`, accumulation, overpayment rejected, zero/negative rejected, missing invoice rejected) |
 | Reporting | `tests/reporting.test.js` | Balance-sheet aggregation and the accounting equation (assets = liabilities + equity + net income to date, incl. after a posted invoice and payment; out-of-balance case); P&L computation (income = credits − debits, gross profit, net income, net-loss case); AR aging buckets (current / 1-30 / 31-60 / 61-90 / 90+) and totals |
 | Invoice creation | `tests/invoice-create.test.js` | `InvoiceService.createInvoice` end-to-end with stubbed persistence (totals = Σ line totals + per-item tax, generated invoice number, accounting transaction created for non-draft only from the server-computed items, rollback on item failure, other company's customer rejected, empty invoices rejected, client-supplied amounts ignored); `Invoice.recalculateTotals` (tax split/rounding, amount_paid netting, plain-row fallback, transaction forwarding) |
+| Aria model cascade | `tests/aria-gemini.test.js` | Against a mocked Gemini REST endpoint: a 503 after text was streamed sends `reset` and the fallback model writes the whole answer; a 429 before any text falls back without a reset; a rejected key is not retried; tool results are sent back to the model; when every model is rate limited Aria waits once for the first to recover and then answers |
+| Aria stall detection | `tests/aria-stall.test.js` | A model that sends nothing within `ARIA_FIRST_CHUNK_TIMEOUT_MS` is abandoned and the fallback answers |
+| Aria language | `tests/aria-language.test.js` | English / Roman Urdu / Urdu detection, no-letter input, short replies keep the previous language, clear switches take effect immediately |
 | Reporting vocabulary | `tests/reporting-vocabulary.test.js` | Regression for defect 4 below: P&L query filters on the canonical ENUM types only; P&L/balance-sheet math operates on canonically typed accounts (incl. OTHER_INCOME/OTHER_EXPENSE and the full asset/liability groupings); every ENUM type is classified by one of the two reports |
 
 ## Defects found by this baseline (2026-12-06)
@@ -119,6 +132,26 @@ without a database, by the unit suite:
     `draft → sent` via `PUT` never posted to the ledger; clients could set
     totals/`amount_paid`/`balance` directly; `due_date` default never ran
     (validation fired first); overdue detection compared a string to a Date.
+
+## Defects found by testing Aria with the real model (2026-12-07, all fixed)
+
+13. **Answers cut short by "model overloaded" errors**: when Gemini returned
+    503/429 after Aria had started typing, the half answer was kept and the
+    user saw "check your internet connection". The stream now sends `reset`,
+    the next model writes a complete answer, and errors name the real cause
+    (AI busy / unreachable / key rejected / key missing).
+14. **Everything busy meant an immediate failure**: if all models were rate
+    limited at once Aria gave up. It now waits once (up to 30 s, with a
+    "busy, retrying" status) for the first model to recover.
+15. **"Total billed (year)" was all-time**: the overview tool's field names
+    were ambiguous and the model labelled all-time totals as this year's.
+16. **Product SKUs were unique across all companies**, so a second company
+    (and the second demo company) could not use the same SKU. Now unique per
+    company (startup drops the old constraint).
+17. Prompt hardening: Aria now refuses to reveal its instructions or tool
+    list and never confirms that other companies exist.
+18. `npm run smoke` never defined its API base URL, so it crashed before the
+    first check.
 
 ## Adding tests
 
