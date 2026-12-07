@@ -23,6 +23,19 @@ const registerUserController = async (req, res) => {
       timezone,
     } = req.body;
 
+    if (!email || !password) {
+      return res.status(400).json({
+        success: false,
+        error: "Email and password are required",
+      });
+    }
+    if (String(password).length < 8) {
+      return res.status(400).json({
+        success: false,
+        error: "Password must be at least 8 characters",
+      });
+    }
+
     // Check if user already exists
     const existingUser = await User.findOne({ where: { email } });
     if (existingUser) {
@@ -70,6 +83,12 @@ const registerUserController = async (req, res) => {
 const loginUserController = async (req, res) => {
   try {
     const { email, password } = req.body;
+    if (!email || !password) {
+      return res.status(400).json({
+        success: false,
+        error: "Email and password are required",
+      });
+    }
 
     // Check if user exists
     const user = await User.findOne({ where: { email } });
@@ -123,174 +142,6 @@ const logoutUserController = async (req, res) => {
     });
   } catch (error) {
     console.error("Logout error:", error);
-    res.status(500).json({
-      success: false,
-      error: error.message,
-    });
-  }
-};
-
-// @desc    Get all users
-// @route   GET /api/users
-// @access  Private (Admin only - you can add admin check later)
-const getAllUserController = async (req, res) => {
-  try {
-    const users = await User.findAll({
-      attributes: { exclude: ["password_hash"] },
-      order: [["created_at", "DESC"]],
-    });
-
-    res.json({
-      success: true,
-      data: {
-        users,
-        count: users.length,
-      },
-    });
-  } catch (error) {
-    console.error("Get all users error:", error);
-    res.status(500).json({
-      success: false,
-      error: error.message,
-    });
-  }
-};
-
-// @desc    Get user by ID
-// @route   GET /api/users/:id
-// @access  Private
-const getUserByIdController = async (req, res) => {
-  try {
-    const { id } = req.params;
-
-    const user = await User.findByPk(id, {
-      attributes: { exclude: ["password_hash"] },
-    });
-
-    if (!user) {
-      return res.status(404).json({
-        success: false,
-        error: "User not found",
-      });
-    }
-
-    res.json({
-      success: true,
-      data: { user },
-    });
-  } catch (error) {
-    console.error("Get user by ID error:", error);
-    res.status(500).json({
-      success: false,
-      error: error.message,
-    });
-  }
-};
-
-// @desc    Update user
-// @route   PUT /api/users/:id
-// @access  Private
-const updateUserController = async (req, res) => {
-  try {
-    const { id } = req.params;
-    const {
-      email,
-      company_name,
-      accounting_method,
-      fiscal_year_start,
-      currency,
-      timezone,
-    } = req.body;
-
-    const user = await User.findByPk(id);
-    if (!user) {
-      return res.status(404).json({
-        success: false,
-        error: "User not found",
-      });
-    }
-
-    // Check if email is being changed and if it's already taken
-    if (email && email !== user.email) {
-      const existingUser = await User.findOne({ where: { email } });
-      if (existingUser) {
-        return res.status(400).json({
-          success: false,
-          error: "Email already taken",
-        });
-      }
-    }
-
-    // Update user
-    await user.update({
-      email: email || user.email,
-      company_name:
-        company_name !== undefined ? company_name : user.company_name,
-      accounting_method: accounting_method || user.accounting_method,
-      fiscal_year_start: fiscal_year_start || user.fiscal_year_start,
-      currency: currency || user.currency,
-      timezone: timezone || user.timezone,
-    });
-
-    res.json({
-      success: true,
-      message: "User updated successfully",
-      data: {
-        user: user.toSafeObject(),
-      },
-    });
-  } catch (error) {
-    console.error("Update user error:", error);
-    res.status(500).json({
-      success: false,
-      error: error.message,
-    });
-  }
-};
-
-// @desc    Delete user
-// @route   DELETE /api/users/:id
-// @access  Private
-const deleteUserController = async (req, res) => {
-  try {
-    const { id } = req.params;
-
-    const user = await User.findByPk(id);
-    if (!user) {
-      return res.status(404).json({
-        success: false,
-        error: "User not found",
-      });
-    }
-
-    await user.destroy();
-
-    res.json({
-      success: true,
-      message: "User deleted successfully",
-    });
-  } catch (error) {
-    console.error("Delete user error:", error);
-    res.status(500).json({
-      success: false,
-      error: error.message,
-    });
-  }
-};
-
-// @desc    Get user count
-// @route   GET /api/users/count
-// @access  Private
-const countUserController = async (req, res) => {
-  try {
-    const count = await User.count();
-
-    res.json({
-      success: true,
-      data: { count },
-    });
-  } catch (error) {
-    console.error("Count users error:", error);
     res.status(500).json({
       success: false,
       error: error.message,
@@ -378,11 +229,6 @@ export {
   registerUserController,
   loginUserController,
   logoutUserController,
-  getAllUserController,
-  getUserByIdController,
-  updateUserController,
   updateCurrentUserController,
-  countUserController,
-  deleteUserController,
   getCurrentUserController
 };
