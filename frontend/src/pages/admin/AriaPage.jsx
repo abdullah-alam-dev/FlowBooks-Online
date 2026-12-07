@@ -6,8 +6,8 @@ import AriaChatPanel from '@/components/aria/AriaChatPanel';
 import ConversationList from '@/components/aria/ConversationList';
 import { isUrduScript } from '@/components/aria/ariaUtils';
 
-/** Full-page Aria chat with conversation history (route: /admin/aria). */
-export default function AriaPage() {
+/** Full-page Aria chat with conversation history (route: /aria, inside AriaHome). */
+export default function AriaPage({ fullHeight = false }) {
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -54,7 +54,7 @@ export default function AriaPage() {
   );
 
   return (
-    <div className="flex h-[calc(100vh-7.5rem)] min-h-[480px] overflow-hidden rounded-lg border border-slate-200 bg-white">
+    <div className={`flex ${fullHeight ? 'h-full' : 'h-[calc(100vh-7.5rem)]'} min-h-[420px] overflow-hidden rounded-lg border border-slate-200 bg-white`}>
       {/* History sidebar (desktop) */}
       <aside className="hidden w-72 shrink-0 border-e border-slate-200 bg-slate-50 md:block">{sidebar}</aside>
 

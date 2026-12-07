@@ -1,24 +1,33 @@
 // Reporting math: balance sheet aggregation/balance check, profit & loss
 // computation, and accounts-receivable aging buckets.
-import { describe, it, after } from 'node:test';
+import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   ChartOfAccount,
   Invoice,
   ReportingService,
+  AccountingService,
   stub,
   closeDb
 } from './helpers.js';
 
 after(closeDb);
 
+// Balance-sheet fixtures below give each account an opening balance (entered
+// on the account's normal side) and no posted ledger movement.
+let restoreLedger;
+before(() => {
+  restoreLedger = stub(AccountingService, 'getLedgerNetByAccount', async () => new Map());
+});
+after(() => restoreLedger());
+
 describe('ReportingService.getBalanceSheet', () => {
   it('aggregates by account type and confirms the accounting equation', async () => {
     const restore = stub(ChartOfAccount, 'findAll', async () => [
-      { account_type: 'BANK', balance: '1000.00' },
-      { account_type: 'FIXED_ASSETS', balance: '500.00' },
-      { account_type: 'ACCOUNTS_PAYABLE', balance: '400.00' },
-      { account_type: 'EQUITY', balance: '1100.00' }
+      { account_type: 'BANK', opening_balance: '1000.00' },
+      { account_type: 'FIXED_ASSETS', opening_balance: '500.00' },
+      { account_type: 'ACCOUNTS_PAYABLE', opening_balance: '400.00' },
+      { account_type: 'EQUITY', opening_balance: '1100.00' }
     ]);
     try {
       const sheet = await ReportingService.getBalanceSheet(1, '2026-12-31');
@@ -32,11 +41,38 @@ describe('ReportingService.getBalanceSheet', () => {
     }
   });
 
+  it('balances after an invoice and a payment are posted (net income counted in equity)', async () => {
+    const accounts = [
+      { id: 1, account_type: 'BANK', opening_balance: '1000.00' },
+      { id: 2, account_type: 'ACCOUNTS_RECEIVABLE', opening_balance: '0.00' },
+      { id: 3, account_type: 'OTHER_CURRENT_LIABILITIES', opening_balance: '0.00' },
+      { id: 4, account_type: 'EQUITY', opening_balance: '1000.00' },
+      { id: 5, account_type: 'INCOME', opening_balance: '0.00' }
+    ];
+    // Ledger (debits - credits): invoice 110 = A/R 110 / income 100 + tax 10; payment 40 = bank 40 / A/R 40
+    const ledger = new Map([[1, 40], [2, 70], [3, -10], [5, -100]]);
+    const restores = [
+      stub(ChartOfAccount, 'findAll', async () => accounts),
+      stub(AccountingService, 'getLedgerNetByAccount', async () => ledger)
+    ];
+    try {
+      const sheet = await ReportingService.getBalanceSheet(1, '2026-12-31');
+      assert.equal(sheet.totals.totalAssets, 1110); // 1040 bank + 70 A/R
+      assert.equal(sheet.totals.totalLiabilities, 10); // tax payable, positive on the credit side
+      assert.equal(sheet.totals.totalEquity, 1000);
+      assert.equal(sheet.totals.netIncomeToDate, 100);
+      assert.equal(sheet.totals.totalLiabilitiesAndEquity, 1110);
+      assert.equal(sheet.isBalanced, true);
+    } finally {
+      restores.forEach((r) => r());
+    }
+  });
+
   it('flags an out-of-balance sheet', async () => {
     const restore = stub(ChartOfAccount, 'findAll', async () => [
-      { account_type: 'BANK', balance: '900.00' },
-      { account_type: 'ACCOUNTS_PAYABLE', balance: '400.00' },
-      { account_type: 'EQUITY', balance: '400.00' }
+      { account_type: 'BANK', opening_balance: '900.00' },
+      { account_type: 'ACCOUNTS_PAYABLE', opening_balance: '400.00' },
+      { account_type: 'EQUITY', opening_balance: '400.00' }
     ]);
     try {
       const sheet = await ReportingService.getBalanceSheet(1, '2026-12-31');
@@ -48,7 +84,7 @@ describe('ReportingService.getBalanceSheet', () => {
 
   it('treats missing account types as zero', async () => {
     const restore = stub(ChartOfAccount, 'findAll', async () => [
-      { account_type: 'BANK', balance: '250.00' }
+      { account_type: 'BANK', opening_balance: '250.00' }
     ]);
     try {
       const sheet = await ReportingService.getBalanceSheet(1, '2026-12-31');
@@ -63,10 +99,11 @@ describe('ReportingService.getBalanceSheet', () => {
 
 describe('ReportingService.getProfitLossReport', () => {
   it('computes gross profit and net income from account movements', async () => {
-    // Shape mirrors what the Sequelize include+group query returns.
+    // Shape mirrors what the Sequelize include query returns: each account
+    // with its in-period journal lines.
     const account = (account_type, total_debits, total_credits) => ({
       account_type,
-      TransactionEntries: [{ dataValues: { total_debits, total_credits } }]
+      TransactionEntries: [{ debit_amount: total_debits, credit_amount: total_credits }]
     });
     const restore = stub(ChartOfAccount, 'findAll', async () => [
       account('INCOME', '100', '5100'), // income = credits - debits = 5000
@@ -88,7 +125,7 @@ describe('ReportingService.getProfitLossReport', () => {
   it('reports a net loss when expenses exceed gross profit', async () => {
     const account = (account_type, total_debits, total_credits) => ({
       account_type,
-      TransactionEntries: [{ dataValues: { total_debits, total_credits } }]
+      TransactionEntries: [{ debit_amount: total_debits, credit_amount: total_credits }]
     });
     const restore = stub(ChartOfAccount, 'findAll', async () => [
       account('INCOME', '0', '1000'),

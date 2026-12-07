@@ -3,6 +3,9 @@
 //   event: meta   {conversation_id, title, is_new}
 //   event: tool   {name, label}          (Aria is fetching data)
 //   event: token  {text}                 (next piece of the answer)
+//   event: reset  {}                     (discard the partial answer: the AI service failed mid-answer
+//                                         and the answer is being written again by a fallback model)
+//   event: status {label}                (e.g. the AI service is busy and Aria is about to retry)
 //   event: title  {conversation_id, title}
 //   event: done   {message_id, conversation_id, stopped}
 //   event: error  {code, message}
@@ -48,20 +51,30 @@ const ensureReady = async () => {
 // ---------------------------------------------------------------------------
 const MESSAGES = {
   AI_NOT_CONFIGURED: {
-    english: 'Aria is not configured yet. Add GEMINI_API_KEY to backend/.env and restart the backend.',
+    english: 'Aria is not available on this server yet: no Gemini API key is configured (GEMINI_API_KEY).',
   },
   AI_BAD_KEY: {
-    english: 'The Gemini API key was rejected. Please check GEMINI_API_KEY in backend/.env.',
+    english: 'Aria is not available right now: the AI service rejected the API key configured on this server.',
   },
   AI_RATE_LIMITED: {
     english: 'Aria is getting too many requests right now. Please wait a few seconds and try again.',
     roman_urdu: 'Aria ko is waqt bohat zyada requests mil rahi hain. Thori dair baad dobara koshish karein.',
     urdu: 'اس وقت Aria کو بہت زیادہ درخواستیں موصول ہو رہی ہیں۔ چند سیکنڈ بعد دوبارہ کوشش کریں۔',
   },
+  AI_BUSY: {
+    english: 'The AI service behind Aria is very busy right now. Please try again in a moment.',
+    roman_urdu: 'Aria ki AI service is waqt bohat masroof hai. Thori dair baad dobara koshish karein.',
+    urdu: 'اس وقت Aria کی اے آئی سروس بہت مصروف ہے۔ تھوڑی دیر بعد دوبارہ کوشش کریں۔',
+  },
+  AI_UNREACHABLE: {
+    english: 'Aria could not reach the AI service in time. Please try again.',
+    roman_urdu: 'Aria waqt par AI service tak nahi pahunch saki. Dobara koshish karein.',
+    urdu: 'Aria وقت پر اے آئی سروس تک نہیں پہنچ سکی۔ دوبارہ کوشش کریں۔',
+  },
   AI_ERROR: {
-    english: 'Aria could not reach the AI service. Please check your internet connection and try again.',
-    roman_urdu: 'Aria AI service tak nahi pahunch saki. Internet connection check kar ke dobara koshish karein.',
-    urdu: 'Aria اے آئی سروس تک نہیں پہنچ سکی۔ انٹرنیٹ کنکشن چیک کر کے دوبارہ کوشش کریں۔',
+    english: 'Aria could not finish this answer because of a problem with the AI service. Please try again.',
+    roman_urdu: 'AI service mein masla aane ki wajah se Aria yeh jawab mukammal nahi kar saki. Dobara koshish karein.',
+    urdu: 'اے آئی سروس میں مسئلے کی وجہ سے Aria یہ جواب مکمل نہیں کر سکی۔ دوبارہ کوشش کریں۔',
   },
   EMPTY: {
     english: "Sorry, I couldn't put together an answer for that. Could you rephrase your question?",
@@ -72,10 +85,10 @@ const MESSAGES = {
 const localized = (key, language) => MESSAGES[key]?.[language] || MESSAGES[key]?.english || MESSAGES.AI_ERROR.english;
 
 const errorCodeOf = (error) => {
-  if (error instanceof GeminiError) {
-    if (['AI_NOT_CONFIGURED', 'AI_BAD_KEY', 'AI_RATE_LIMITED'].includes(error.code)) return error.code;
-    return 'AI_ERROR';
-  }
+  if (!(error instanceof GeminiError)) return 'AI_ERROR';
+  if (['AI_NOT_CONFIGURED', 'AI_BAD_KEY', 'AI_RATE_LIMITED'].includes(error.code)) return error.code;
+  if ([500, 502, 503, 504].includes(error.status)) return 'AI_BUSY';
+  if (['AI_TIMEOUT', 'AI_SLOW', 'AI_UNREACHABLE'].includes(error.code)) return 'AI_UNREACHABLE';
   return 'AI_ERROR';
 };
 
@@ -279,6 +292,8 @@ export const chat = async (req, res) => {
       executeTool: (name, args) => executeTool(name, args, ctx),
       onToolCall: (name) => send('tool', { name, label: toolLabel(name) }),
       onText: (text) => { answer += text; send('token', { text }); },
+      onReset: () => { answer = ''; send('reset', {}); },
+      onWaiting: () => send('status', { label: 'The AI service is busy, retrying' }),
       signal: abort.signal,
     });
 

@@ -26,8 +26,9 @@ const Invoice = sequelize.define('Invoice', {
   },
   invoice_number: {
     type: DataTypes.STRING(100),
-    allowNull: false,
-    unique: true
+    allowNull: false
+    // Unique per company (composite index below), not globally:
+    // every company numbers its own invoices from INV-0001.
   },
   invoice_date: {
     type: DataTypes.DATEONLY,
@@ -39,7 +40,7 @@ const Invoice = sequelize.define('Invoice', {
     allowNull: false
   },
   status: {
-    type: DataTypes.ENUM('draft', 'sent', 'paid', 'overdue', 'cancelled'),
+    type: DataTypes.ENUM('draft', 'sent', 'partial', 'paid', 'overdue', 'cancelled'),
     defaultValue: 'draft'
   },
   total_amount: {
@@ -86,19 +87,25 @@ const Invoice = sequelize.define('Invoice', {
     beforeUpdate: (invoice) => {
       invoice.updated_at = new Date();
       
-      // Auto-update status based on balance
-      if (invoice.balance_due <= 0 && invoice.status !== 'cancelled') {
-        invoice.status = 'paid';
-      } else if (invoice.due_date < new Date() && invoice.balance_due > 0) {
-        invoice.status = 'overdue';
+      // Auto-update status based on balance (issued invoices only: drafts
+      // and cancelled invoices keep the status they were given).
+      if (['sent', 'partial', 'overdue', 'paid'].includes(invoice.status)) {
+        const today = new Date().toISOString().split('T')[0];
+        if (parseFloat(invoice.balance_due) <= 0) {
+          invoice.status = 'paid';
+        } else if (String(invoice.due_date) < today) {
+          invoice.status = 'overdue';
+        }
       }
     },
-    beforeCreate: (invoice) => {
+    // beforeValidate (not beforeCreate): due_date is NOT NULL, so the
+    // default has to be filled in before validation runs.
+    beforeValidate: (invoice) => {
       // Set due date if not provided (default to 30 days)
       if (!invoice.due_date) {
-        const invoiceDate = new Date(invoice.invoice_date);
+        const invoiceDate = new Date(invoice.invoice_date || Date.now());
         invoiceDate.setDate(invoiceDate.getDate() + 30);
-        invoice.due_date = invoiceDate;
+        invoice.due_date = invoiceDate.toISOString().split('T')[0];
       }
     }
   },
@@ -110,7 +117,8 @@ const Invoice = sequelize.define('Invoice', {
       fields: ['customer_id']
     },
     {
-      fields: ['invoice_number']
+      unique: true,
+      fields: ['user_id', 'invoice_number']
     },
     {
       fields: ['status']

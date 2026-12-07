@@ -22,24 +22,6 @@ const ChartOfAccountDrawer = ({ isOpen, onClose, onAccountCreated }) => {
   const [toastMessage, setToastMessage] = useState('');
   const [toastType, setToastType] = useState('success'); // 'success' or 'error'
 
-  // Exact enum values from your model
-  const accountTypes = [
-    'BANK',
-    'ACCOUNTS_RECEIVABLE',
-    'OTHER_CURRENT_ASSETS',
-    'FIXED_ASSETS', 
-    'ACCOUNTS_PAYABLE',
-    'CREDIT_CARD',
-    'OTHER_CURRENT_LIABILITIES',
-    'LONG_TERM_LIABILITIES',
-    'EQUITY',
-    'INCOME',
-    'COST_OF_GOODS_SOLD',
-    'EXPENSE',
-    'OTHER_INCOME',
-    'OTHER_EXPENSE'
-  ];
-
   // User-friendly labels for display
   const accountTypeOptions = [
     { value: 'BANK', label: 'Bank' },
@@ -110,7 +92,6 @@ const ChartOfAccountDrawer = ({ isOpen, onClose, onAccountCreated }) => {
         description: formData.description?.trim() || null,
         is_active: true,
         opening_balance: formData.openingBalance ? parseFloat(formData.openingBalance) : 0.00,
-        balance: formData.openingBalance ? parseFloat(formData.openingBalance) : 0.00,
         // Add parent_account_id if it's a subaccount
         parent_account_id: formData.isSubaccount && formData.parentAccountId ? parseInt(formData.parentAccountId) : null
       };
@@ -163,7 +144,7 @@ const ChartOfAccountDrawer = ({ isOpen, onClose, onAccountCreated }) => {
         try {
           const errorData = JSON.parse(responseText);
           errorMessage = errorData.message || errorData.error || errorMessage;
-        } catch (e) {
+        } catch {
           errorMessage = responseText || errorMessage;
         }
         throw new Error(errorMessage);

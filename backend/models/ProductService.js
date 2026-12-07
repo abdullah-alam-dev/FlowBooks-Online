@@ -30,8 +30,8 @@ const ProductService = sequelize.define('ProductService', {
   },
   sku: {
     type: DataTypes.STRING(100),
-    allowNull: true,
-    unique: true
+    allowNull: true
+    // Unique per company (composite index below), not across all companies
   },
   price: {
     type: DataTypes.DECIMAL(15, 2),
@@ -92,7 +92,8 @@ const ProductService = sequelize.define('ProductService', {
       fields: ['item_type']
     },
     {
-      fields: ['sku']
+      unique: true,
+      fields: ['user_id', 'sku']
     }
   ]
 });

@@ -47,7 +47,16 @@ import {
   Calculator,
   ZapIcon
 } from "lucide-react";
-import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
+
+// The signed-in company, saved by the login page
+const readStoredUser = () => {
+  try {
+    return JSON.parse(localStorage.getItem("user")) || {};
+  } catch {
+    return {};
+  }
+};
 import { GoGear, GoSidebarCollapse } from "react-icons/go";
 import { Sparkles } from "lucide-react";
 import AriaWidget from "../../components/aria/AriaWidget";
@@ -71,7 +80,7 @@ const DashboardLayout = ({ children }) => {
     { name: "Expenses", href: "/admin/expenses", icon: CreditCard, current: location.pathname === "/admin/expenses" },
     { name: "Reports", href: "/admin/reports", icon: BarChart3, current: location.pathname === "/admin/reports" },
     { name: "Settings", href: "/admin/settings", icon: Settings, current: location.pathname === "/admin/settings" },
-    { name: "Aria AI", href: "/admin/aria", icon: Sparkles, current: location.pathname === "/admin/aria" },
+    { name: "Aria AI", href: "/aria", icon: Sparkles, current: false },
   ];
 
   // Transactions menu items
@@ -191,10 +200,13 @@ const DashboardLayout = ({ children }) => {
     }
   };
 
-  // Close mobile sidebar when route changes
-  useEffect(() => {
+  // Close mobile sidebar when route changes (adjusting state during render,
+  // as React recommends, instead of in an effect)
+  const [sidebarPath, setSidebarPath] = useState(location.pathname);
+  if (sidebarPath !== location.pathname) {
+    setSidebarPath(location.pathname);
     setSidebarOpen(false);
-  }, [location.pathname]);
+  }
 
   // Close menus when clicking outside
   useEffect(() => {
@@ -215,6 +227,21 @@ const DashboardLayout = ({ children }) => {
       document.removeEventListener('mousedown', handleClickOutside);
     };
   }, [settingsMenuOpen, userMenuOpen, transactionsMenuOpen]);
+
+  // The admin area needs a signed-in user
+  if (!localStorage.getItem("auth_token")) {
+    return <Navigate to="/login" replace />;
+  }
+
+  const currentUser = readStoredUser();
+  const displayName = currentUser.company_name || currentUser.email || "My company";
+  const initials = displayName.trim().slice(0, 2).toUpperCase();
+
+  const handleSignOut = () => {
+    localStorage.removeItem("auth_token");
+    localStorage.removeItem("user");
+    navigate("/login", { replace: true });
+  };
 
   return (
     <div className="min-h-screen bg-white text-slate-800 font-montserrat flex">
@@ -537,15 +564,15 @@ const DashboardLayout = ({ children }) => {
                   className="flex items-center space-x-3 p-2 rounded-sm transition-colors"
                 >
                   <div className="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center text-white font-semibold text-sm">
-                    JD
+                    {initials}
                   </div>
                 </button>
 
                 {userMenuOpen && (
                   <div className="absolute right-0 mt-2 w-56 bg-white shadow-xl border border-slate-200 rounded-sm py-2 z-50">
                     <div className="px-4 py-3 border-b border-slate-200">
-                      <p className="text-sm font-semibold text-slate-900">John Doe</p>
-                      <p className="text-sm text-slate-500">john@acmeinc.com</p>
+                      <p className="text-sm font-semibold text-slate-900">{displayName}</p>
+                      <p className="text-sm text-slate-500">{currentUser.email}</p>
                     </div>
                     <Link
                       to="/admin/settings"
@@ -564,7 +591,7 @@ const DashboardLayout = ({ children }) => {
                       Company Profile
                     </Link>
                     <div className="border-t border-slate-200 my-1"></div>
-                    <button className="flex items-center w-full px-4 py-2 text-sm text-red-600 hover:bg-slate-50 transition-colors">
+                    <button onClick={handleSignOut} className="flex items-center w-full px-4 py-2 text-sm text-red-600 hover:bg-slate-50 transition-colors">
                       <LogOut className="w-4 h-4 mr-3" />
                       Sign out
                     </button>
@@ -616,7 +643,7 @@ const DashboardLayout = ({ children }) => {
       </div>
 
       {/* Aria AI assistant — floating on every admin screen except its own full page */}
-      {location.pathname !== "/admin/aria" && <AriaWidget />}
+      <AriaWidget />
     </div>
   );
 };

@@ -35,7 +35,7 @@ function EmptyState({ onPick, compact, companyName }) {
       </h2>
       <p className={`mt-1 max-w-md text-slate-500 ${compact ? 'text-xs' : 'text-sm'}`}>
         Your FlowBooks assistant{companyName ? ` for ${companyName}` : ''}. Ask about your invoices, customers, sales and
-        reports — in English, Roman Urdu or اردو.
+        reports — in English, <span className="whitespace-nowrap">Roman Urdu or <bdi lang="ur">اردو</bdi>.</span>
       </p>
       <div className={`mt-5 grid w-full gap-2 ${compact ? 'grid-cols-1' : 'max-w-2xl grid-cols-1 sm:grid-cols-2'}`}>
         {SUGGESTIONS.map((s) => (

@@ -15,9 +15,9 @@ export const MAX_MESSAGE_LENGTH = 4000;
 /** Starter questions shown in an empty chat. */
 export const SUGGESTIONS = [
   { label: 'How is my business doing this month?', text: 'How is my business doing this month compared to last month?' },
-  { label: 'Which invoices are overdue?', text: 'Which invoices are overdue right now?' },
+  { label: 'Which invoices are overdue?', text: 'Which invoices are overdue right now, and who owes me the most?' },
   { label: 'Profit & loss this year', text: 'Show my profit and loss for this fiscal year.' },
-  { label: 'Who are my top customers?', text: 'Who are my top customers by sales?' },
-  { label: 'Naya account kaise banaun?', text: 'Chart of accounts mein naya account kaise banaun?' },
+  { label: 'What are my best-selling products?', text: 'What are my best-selling products by revenue?' },
+  { label: 'Pichle mahine ka profit kitna tha?', text: 'Pichle mahine ka profit kitna tha?' },
   { label: 'کن کسٹمرز نے پیسے دینے ہیں؟', text: 'کن کسٹمرز نے مجھے پیسے دینے ہیں؟' },
 ];

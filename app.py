@@ -7,7 +7,7 @@ standalone Node tarball if the image has none), installs backend deps,
 registers a @spaces.GPU function call for ZeroGPU startup detection, then
 execs `node server.js` from backend/ on port 7860. The Express server
 serves the prebuilt frontend same-origin (see hf-space branch server.js).
-Requires Space secrets: PG_URL (Postgres), JWT_SECRET.
+Requires Space secrets: PG_URL (Postgres), JWT_SECRET, GEMINI_API_KEY (Aria).
 """
 import os
 import secrets

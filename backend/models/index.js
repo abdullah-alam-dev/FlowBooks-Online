@@ -21,7 +21,24 @@ const defineAssociations = () => {
 
   ChartOfAccount.belongsTo(User, { foreignKey: 'user_id' });
   ChartOfAccount.hasMany(TransactionEntry, { foreignKey: 'account_id' });
-  // … continue all your associations here
+  ChartOfAccount.hasMany(ChartOfAccount, { as: 'ChildAccounts', foreignKey: 'parent_account_id' });
+  ChartOfAccount.belongsTo(ChartOfAccount, { as: 'ParentAccount', foreignKey: 'parent_account_id' });
+
+  Customer.belongsTo(User, { foreignKey: 'user_id' });
+  Customer.hasMany(Invoice, { foreignKey: 'customer_id' });
+
+  Invoice.belongsTo(User, { foreignKey: 'user_id' });
+  Invoice.belongsTo(Customer, { foreignKey: 'customer_id' });
+  Invoice.hasMany(InvoiceItem, { foreignKey: 'invoice_id', onDelete: 'CASCADE' });
+
+  InvoiceItem.belongsTo(Invoice, { foreignKey: 'invoice_id' });
+  InvoiceItem.belongsTo(ProductService, { foreignKey: 'product_service_id' });
+  InvoiceItem.belongsTo(ChartOfAccount, { foreignKey: 'account_id' });
+
+  Transaction.belongsTo(User, { foreignKey: 'user_id' });
+  Transaction.hasMany(TransactionEntry, { foreignKey: 'transaction_id', onDelete: 'CASCADE' });
+  TransactionEntry.belongsTo(Transaction, { foreignKey: 'transaction_id' });
+  TransactionEntry.belongsTo(ChartOfAccount, { foreignKey: 'account_id' });
 };
 
 defineAssociations();

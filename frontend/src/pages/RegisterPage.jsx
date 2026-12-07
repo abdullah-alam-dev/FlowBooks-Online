@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import axios from 'axios';
+import AuthShowcase from '../components/auth/AuthShowcase';
+import { HOME_PATH, saveSession } from '../lib/session';
 import { Link, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, Building, Mail, Lock, Calendar, Globe, DollarSign, Check, ArrowLeft } from 'lucide-react';
 
@@ -47,16 +49,11 @@ const RegisterPage = () => {
         }
       });
 
-      console.log('Registration success:', response.data);
-      alert('Registration successful!');
-      navigate('/login');
+      // Registration also signs the new company in
+      saveSession(response.data.data);
+      navigate(HOME_PATH);
     } catch (error) {
-      console.error('Registration error:', error);
-      if (error.response && error.response.data?.message) {
-        alert(error.response.data.message);
-      } else {
-        alert('Something went wrong. Please try again.');
-      }
+      alert(error.response?.data?.error || 'Something went wrong. Please try again.');
     } finally {
       setIsLoading(false);
     }
@@ -103,69 +100,7 @@ const RegisterPage = () => {
       <div className="w-full max-w-8xl mx-auto">
         <div className="grid grid-cols-1 lg:grid-cols-12 bg-white overflow-hidden min-h-[641px]">
           
-          {/* Left Side - Branding & Features - Hidden on mobile, 7 columns on desktop */}
-          <div className="hidden lg:block lg:col-span-7 bg-gradient-to-br from-blue-600 to-indigo-700 text-white p-8">
-            <div className="h-full flex flex-col justify-between">
-              {/* Header */}
-              <div>
-                <div className="flex items-center space-x-3 mb-8">
-                  <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center backdrop-blur-sm">
-                    <Building className="w-7 h-7" />
-                  </div>
-                  <div>
-                    <h1 className="text-2xl font-bold">FlowBooks Online</h1>
-                    <p className="text-blue-100 text-sm">Professional Accounting Solution</p>
-                  </div>
-                </div>
-                
-                <h2 className="text-3xl font-bold mb-4 leading-tight">
-                  Start Managing Your Business Finances
-                </h2>
-                <p className="text-blue-100 text-lg leading-relaxed">
-                  Join thousands of businesses using FlowBooks to streamline their accounting, 
-                  track expenses, and make better financial decisions.
-                </p>
-              </div>
-
-              {/* Features */}
-              <div className="space-y-4">
-                <div className="flex items-center space-x-3">
-                  <div className="w-8 h-8 bg-white/20 rounded-full flex items-center justify-center">
-                    <Check className="w-4 h-4" />
-                  </div>
-                  <span className="text-blue-100">Easy invoicing and payments</span>
-                </div>
-                <div className="flex items-center space-x-3">
-                  <div className="w-8 h-8 bg-white/20 rounded-full flex items-center justify-center">
-                    <Check className="w-4 h-4" />
-                  </div>
-                  <span className="text-blue-100">Real-time financial reports</span>
-                </div>
-                <div className="flex items-center space-x-3">
-                  <div className="w-8 h-8 bg-white/20 rounded-full flex items-center justify-center">
-                    <Check className="w-4 h-4" />
-                  </div>
-                  <span className="text-blue-100">Tax-ready financial statements</span>
-                </div>
-              </div>
-
-              {/* Stats */}
-              <div className="grid grid-cols-3 gap-4 pt-6 border-t border-white/20">
-                <div className="text-center">
-                  <div className="text-2xl font-bold">10K+</div>
-                  <div className="text-blue-100 text-xs">Businesses</div>
-                </div>
-                <div className="text-center">
-                  <div className="text-2xl font-bold">99.9%</div>
-                  <div className="text-blue-100 text-xs">Uptime</div>
-                </div>
-                <div className="text-center">
-                  <div className="text-2xl font-bold">24/7</div>
-                  <div className="text-blue-100 text-xs">Support</div>
-                </div>
-              </div>
-            </div>
-          </div>
+          <AuthShowcase />
 
           {/* Right Side - Registration Form - 5 columns on desktop */}
           <div className="lg:col-span-5 flex items-center justify-center p-6 lg:p-8">
@@ -188,7 +123,7 @@ const RegisterPage = () => {
                     style={{ width: `${((currentStep - 1) / (steps.length - 1)) * 100}%` }}
                   ></div>
                   
-                  {steps.map((step, index) => (
+                  {steps.map((step) => (
                     <div key={step.number} className="flex flex-col items-center">
                       <div className={`w-10 h-10 rounded-full flex items-center justify-center border-2 transition-all duration-300 ${
                         currentStep >= step.number 
@@ -286,7 +221,7 @@ const RegisterPage = () => {
                           className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
                           placeholder="Create a password"
                           required
-                          minLength="6"
+                          minLength="8"
                         />
                         <button
                           type="button"
@@ -296,7 +231,7 @@ const RegisterPage = () => {
                           {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                         </button>
                       </div>
-                      <p className="text-xs text-gray-500 mt-1">Minimum 6 characters</p>
+                      <p className="text-xs text-gray-500 mt-1">Minimum 8 characters</p>
                     </div>
 
                     <div>
@@ -442,24 +377,6 @@ const RegisterPage = () => {
                           <span className="text-sm text-gray-500 mt-1">Revenue when received</span>
                         </label>
                       </div>
-                    </div>
-
-                    <div className="flex items-center p-2 bg-gray-50 rounded-lg">
-                      <input
-                        type="checkbox"
-                        required
-                        className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-                      />
-                      <span className="ml-3 text-sm text-gray-600">
-                        I agree to the{' '}
-                        <a href="#" className="text-blue-600 hover:text-blue-500 font-medium">
-                          Terms of Service
-                        </a>{' '}
-                        and{' '}
-                        <a href="#" className="text-blue-600 hover:text-blue-500 font-medium">
-                          Privacy Policy
-                        </a>
-                      </span>
                     </div>
 
                     <div className="flex space-x-3">
