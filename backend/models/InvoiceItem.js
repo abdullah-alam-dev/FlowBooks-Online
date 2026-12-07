@@ -87,7 +87,9 @@ const InvoiceItem = sequelize.define('InvoiceItem', {
   hooks: {
     beforeValidate: (item) => {
       // Calculate line total before saving
-      if (item.quantity && item.unit_price) {
+      // Always computed server-side (a unit price of 0 is valid), so a
+      // client-supplied line_total is never trusted.
+      if (item.quantity != null && item.unit_price != null) {
         const quantity = parseFloat(item.quantity);
         const unitPrice = parseFloat(item.unit_price);
         const discountRate = parseFloat(item.discount_rate || 0);

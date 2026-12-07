@@ -16,7 +16,8 @@
   "scripts": {
     "server": "nodemon server.js",
     "start": "node server.js",
-    "test": "node --test tests/*.test.js"
+    "test": "node --test tests/*.test.js",
+    "smoke": "node scripts/api-smoke.mjs"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",

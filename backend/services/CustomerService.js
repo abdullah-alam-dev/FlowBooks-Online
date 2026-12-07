@@ -1,3 +1,4 @@
+import { Op } from 'sequelize';
 import { Customer, Invoice } from '../models/index.js';
 
 class CustomerService {
@@ -42,7 +43,9 @@ class CustomerService {
       throw new Error('Customer not found');
     }
 
-    return await customer.update(updateData);
+    // A customer can never be moved to another company
+    const { id: _id, user_id: _userId, ...changes } = updateData;
+    return await customer.update(changes);
   }
 
   // Get customer with balance information

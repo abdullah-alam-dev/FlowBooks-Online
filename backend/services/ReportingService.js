@@ -1,5 +1,6 @@
 import { Invoice, Customer, ChartOfAccount, Transaction, TransactionEntry, sequelize } from '../models/index.js';
 import { Op } from 'sequelize';
+import AccountingService, { DEBIT_NATURE_TYPES } from './AccountingService.js';
 
 // Account-type vocabulary is canonical in the ChartOfAccount model ENUM
 // (SCREAMING_SNAKE_CASE: 'INCOME', 'EXPENSE', 'COST_OF_GOODS_SOLD', ...).
@@ -16,6 +17,7 @@ const EXPENSE_TYPES = ['COST_OF_GOODS_SOLD', 'EXPENSE', 'OTHER_EXPENSE'];
 // Types whose natural balance is a credit (amount = credits - debits);
 // every other P&L type is debit-natured (amount = debits - credits).
 const CREDIT_NATURE_TYPES = new Set(INCOME_TYPES);
+const round2 = (n) => Math.round(n * 100) / 100;
 
 class ReportingService {
   // Get Profit & Loss Report
@@ -29,31 +31,33 @@ class ReportingService {
           [Op.in]: [...INCOME_TYPES, ...EXPENSE_TYPES]
         }
       },
+      // Only the entries of this company's transactions dated in the period;
+      // accounts without any still appear (LEFT JOIN), with zero movement.
       include: [{
         model: TransactionEntry,
+        required: false,
+        attributes: ['id', 'debit_amount', 'credit_amount'],
         include: [{
           model: Transaction,
+          required: true,
           where: {
+            user_id: userId,
             transaction_date: {
               [Op.between]: [startDate, endDate]
             }
           },
           attributes: []
-        }],
-        attributes: [
-          [sequelize.fn('SUM', sequelize.col('debit_amount')), 'total_debits'],
-          [sequelize.fn('SUM', sequelize.col('credit_amount')), 'total_credits']
-        ]
+        }]
       }],
-      group: ['ChartOfAccount.id'],
       order: [['account_type', 'ASC'], ['account_number', 'ASC']]
     });
 
     // Calculate totals
     const totals = accounts.reduce((acc, account) => {
-      const totalDebits = parseFloat(account.TransactionEntries[0]?.dataValues.total_debits || 0);
-      const totalCredits = parseFloat(account.TransactionEntries[0]?.dataValues.total_credits || 0);
-      
+      const entries = account.TransactionEntries || [];
+      const totalDebits = entries.reduce((sum, entry) => sum + parseFloat(entry.debit_amount || 0), 0);
+      const totalCredits = entries.reduce((sum, entry) => sum + parseFloat(entry.credit_amount || 0), 0);
+
       let amount = 0;
       if (CREDIT_NATURE_TYPES.has(account.account_type)) {
         amount = totalCredits - totalDebits; // Income is normally credit balance
@@ -95,7 +99,12 @@ class ReportingService {
     };
   }
 
-  // Get Balance Sheet
+  // Get Balance Sheet as of a date. Each account's balance is its opening
+  // balance plus the ledger entries posted up to that date, shown on its
+  // normal side (assets positive as debits; liabilities and equity positive
+  // as credits). Income and expenses are not closed into equity by a
+  // year-end entry, so their net (net income to date) is reported as part
+  // of equity; without it the sheet could never balance.
   async getBalanceSheet(userId, asOfDate) {
     const accounts = await ChartOfAccount.findAll({
       where: {
@@ -104,36 +113,37 @@ class ReportingService {
       },
       order: [['account_type', 'ASC'], ['account_number', 'ASC']]
     });
+    const ledgerNet = await AccountingService.getLedgerNetByAccount(userId, asOfDate);
 
-    // Aggregate the canonical ENUM types into balance-sheet groups
-    // (same grouping as services/aria/erpTools.js ACCOUNT_GROUPS).
-    const balances = accounts.reduce((acc, account) => {
-      const balance = parseFloat(account.balance);
+    const balances = {};
+    const accountLines = accounts.map((account) => {
+      const debitBalance = AccountingService.debitBalance(account, ledgerNet);
+      const balance = DEBIT_NATURE_TYPES.has(account.account_type) ? debitBalance : -debitBalance;
+      balances[account.account_type] = (balances[account.account_type] || 0) + balance;
+      return { ...(account.toJSON ? account.toJSON() : account), balance: round2(balance) };
+    });
 
-      if (!acc[account.account_type]) {
-        acc[account.account_type] = 0;
-      }
-      acc[account.account_type] += balance;
-
-      return acc;
-    }, {});
-
-    const sumTypes = (types) => types.reduce((sum, type) => sum + (balances[type] || 0), 0);
+    const sumTypes = (types) => round2(types.reduce((sum, type) => sum + (balances[type] || 0), 0));
     const totalAssets = sumTypes(ASSET_TYPES);
     const totalLiabilities = sumTypes(LIABILITY_TYPES);
     const totalEquity = sumTypes(EQUITY_TYPES);
-    const netWorth = totalAssets - totalLiabilities;
+    const netIncomeToDate = round2(sumTypes(INCOME_TYPES) - sumTypes(EXPENSE_TYPES));
+    const totalEquityIncludingNetIncome = round2(totalEquity + netIncomeToDate);
+    const netWorth = round2(totalAssets - totalLiabilities);
 
     return {
       asOfDate,
-      accounts,
+      accounts: accountLines.filter((a) => !INCOME_TYPES.includes(a.account_type) && !EXPENSE_TYPES.includes(a.account_type)),
       totals: {
         totalAssets,
         totalLiabilities,
         totalEquity,
+        netIncomeToDate,
+        totalEquityIncludingNetIncome,
+        totalLiabilitiesAndEquity: round2(totalLiabilities + totalEquityIncludingNetIncome),
         netWorth
       },
-      isBalanced: Math.abs(totalAssets - (totalLiabilities + totalEquity)) < 0.01
+      isBalanced: Math.abs(totalAssets - (totalLiabilities + totalEquityIncludingNetIncome)) < 0.01
     };
   }
 
