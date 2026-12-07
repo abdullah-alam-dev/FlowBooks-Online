@@ -1,5 +1,14 @@
 import User from '../models/User.js'
 import jwt from "jsonwebtoken";
+import { createDemoCompany, deleteExpiredDemoCompanies } from "../services/DemoSeedService.js";
+
+// One-click demo: every visitor gets their own freshly seeded sample company
+// (so nobody sees anyone else's chats or data); old demo companies are removed.
+const DEMO_ENABLED = process.env.DEMO_LOGIN !== "false";
+const DEMO_TTL_HOURS = Number(process.env.DEMO_TTL_HOURS) || 24;
+const DEMO_LIMIT_PER_IP_PER_HOUR = 5;
+const DEMO_LIMIT_PER_HOUR = 60;
+const demoLog = []; // { ip, at }
 
 // Generate JWT Token
 const generateToken = (userId) => {
@@ -128,6 +137,40 @@ const loginUserController = async (req, res) => {
   }
 };
 
+// @desc    Start a demo session with a freshly seeded sample company
+// @route   POST /api/v1/users/demo
+// @access  Public (rate limited)
+const demoLoginController = async (req, res) => {
+  if (!DEMO_ENABLED) {
+    return res.status(404).json({ success: false, error: "The demo is not enabled on this server" });
+  }
+  const now = Date.now();
+  while (demoLog.length && now - demoLog[0].at > 3_600_000) demoLog.shift();
+  const ip = String(req.headers["x-forwarded-for"] || req.ip || "").split(",")[0].trim();
+  if (demoLog.length >= DEMO_LIMIT_PER_HOUR || demoLog.filter((d) => d.ip === ip).length >= DEMO_LIMIT_PER_IP_PER_HOUR) {
+    return res.status(429).json({
+      success: false,
+      error: "Too many demo sessions were started recently. Please try again later.",
+    });
+  }
+  demoLog.push({ ip, at: now });
+
+  try {
+    await deleteExpiredDemoCompanies(DEMO_TTL_HOURS).catch((error) =>
+      console.warn("Demo cleanup failed:", error.message)
+    );
+    const user = await createDemoCompany();
+    res.status(201).json({
+      success: true,
+      message: "Demo company ready",
+      data: { user: { ...user.toSafeObject(), is_demo: true }, token: generateToken(user.id) },
+    });
+  } catch (error) {
+    console.error("Demo login error:", error);
+    res.status(500).json({ success: false, error: "Could not start the demo. Please try again." });
+  }
+};
+
 // @desc    Logout user
 // @route   POST /api/users/logout
 // @access  Private
@@ -226,6 +269,7 @@ const updateCurrentUserController = async (req, res) => {
 };
 
 export {
+  demoLoginController,
   registerUserController,
   loginUserController,
   logoutUserController,

@@ -2,7 +2,8 @@
 // (with a real PostgreSQL behind it) and checks the numbers end to end.
 //   npm run server            # in one terminal
 //   npm run smoke             # or: node scripts/api-smoke.mjs http://localhost:8080/api/v1
-// It registers two throwaway companies, so point it at a development database.
+// It registers two throwaway companies and two demo companies, so point it at a development database.
+const API = (process.argv[2] || 'http://localhost:8080/api/v1').replace(/[/]$/, '');
 const results = [];
 const check = (name, cond, detail) => { results.push([cond ? 'PASS' : 'FAIL', name, cond ? '' : JSON.stringify(detail).slice(0, 400)]); };
 async function call(method, path, token, body) {
@@ -86,6 +87,16 @@ check("B cannot post to A's income account", r.status === 400, r.json);
 r = await call('PUT', `/customers/${custB.id}`, B, { user_id: 1, customer_name: 'renamed' });
 check('customer cannot be moved to another company', r.status === 200 && r.json.data.user_id !== 1 && r.json.data.customer_name === 'renamed', r.json);
 r = await call('GET', '/reports/trial-balance', A); check("A's trial balance unaffected by B", r.json.data.totals.debits === 1164, r.json.data.totals);
+
+// One-click demo: each call gets its own freshly seeded, balanced sample company
+r = await call('POST', '/users/demo'); check('demo login', r.status === 201 && r.json.data.token && r.json.data.user.is_demo === true, r.json);
+const D1 = r.json?.data?.token;
+r = await call('POST', '/users/demo'); check('second demo company (no shared SKU/number clashes)', r.status === 201, r.json);
+const D2 = r.json?.data?.token;
+r = await call('GET', '/reports/trial-balance', D1); check('demo trial balance balances', r.status === 200 && r.json.data.isBalanced && r.json.data.totals.debits === 4482700, r.json?.data?.totals);
+r = await call('GET', '/reports/balance-sheet', D1); check('demo balance sheet balances', r.status === 200 && r.json.data.isBalanced, r.json?.data?.totals);
+r = await call('GET', '/reports/accounts-receivable-aging', D2); check('demo AR aging', r.status === 200 && r.json.data.total_outstanding === 1043861, r.json?.data);
+r = await call('GET', `/invoices/${inv1.id}`, D1); check("demo company cannot read A's invoice", r.status === 404, r.json);
 
 for (const [s, n, d] of results) console.log(`${s}  ${n}${d ? '  -> ' + d : ''}`);
 console.log(`${results.filter((x) => x[0] === 'PASS').length}/${results.length} passed`);

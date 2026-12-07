@@ -1,6 +1,7 @@
 import express from "express";
 import { authenticate } from "../middlewares/authMiddlewares.js";
 import {
+  demoLoginController,
   getCurrentUserController,
   loginUserController,
   logoutUserController,
@@ -13,6 +14,7 @@ const userRouter = express.Router();
 // Public routes
 userRouter.post("/register", registerUserController);
 userRouter.post("/login", loginUserController);
+userRouter.post("/demo", demoLoginController);
 
 // Protected routes
 userRouter.post("/logout", authenticate, logoutUserController);
