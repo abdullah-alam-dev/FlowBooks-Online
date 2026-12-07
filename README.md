@@ -10,6 +10,7 @@
 <img src="https://img.shields.io/badge/PostgreSQL-18-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL 18"/>
 <img src="https://img.shields.io/badge/Google_Gemini-AI-8E75B2?style=for-the-badge&logo=googlegemini&logoColor=white" alt="Google Gemini"/>
 <img src="https://img.shields.io/badge/Tailwind-CSS-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white" alt="Tailwind CSS"/>
+<a href="https://github.com/abdullah-alam-dev/FlowBooks-Online/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/abdullah-alam-dev/FlowBooks-Online/ci.yml?branch=main&style=for-the-badge&label=CI" alt="CI status"/></a>
 
 <h3>Aria — an AI accounting assistant you can <i>talk</i> to.</h3>
 
