@@ -188,7 +188,7 @@ const RegisterPage = () => {
                     style={{ width: `${((currentStep - 1) / (steps.length - 1)) * 100}%` }}
                   ></div>
                   
-                  {steps.map((step, index) => (
+                  {steps.map((step) => (
                     <div key={step.number} className="flex flex-col items-center">
                       <div className={`w-10 h-10 rounded-full flex items-center justify-center border-2 transition-all duration-300 ${
                         currentStep >= step.number 
@@ -286,7 +286,7 @@ const RegisterPage = () => {
                           className="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-colors"
                           placeholder="Create a password"
                           required
-                          minLength="6"
+                          minLength="8"
                         />
                         <button
                           type="button"
@@ -296,7 +296,7 @@ const RegisterPage = () => {
                           {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                         </button>
                       </div>
-                      <p className="text-xs text-gray-500 mt-1">Minimum 6 characters</p>
+                      <p className="text-xs text-gray-500 mt-1">Minimum 8 characters</p>
                     </div>
 
                     <div>
