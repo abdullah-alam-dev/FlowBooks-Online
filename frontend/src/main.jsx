@@ -5,7 +5,9 @@ import App from './App.jsx'
 import { BrowserRouter } from 'react-router-dom'
 
 createRoot(document.getElementById('root')).render(
-  <BrowserRouter>
+  // basename follows Vite's base, so the app also works under a sub-path
+  // (e.g. built with --base=/flowbooks/)
+  <BrowserRouter basename={import.meta.env.BASE_URL}>
       <StrictMode>
     <App />
   </StrictMode>
