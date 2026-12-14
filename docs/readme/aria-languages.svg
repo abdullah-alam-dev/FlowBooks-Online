@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 300" width="1200" height="300" role="img"><style>
+@keyframes page{0%,100%{transform:rotateY(0deg)}50%{transform:rotateY(-38deg)}}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
+@keyframes flow{to{stroke-dashoffset:-36}}
+@keyframes pop{0%,12%{transform:scale(.6);opacity:0}24%,80%{transform:scale(1);opacity:1}94%,100%{transform:scale(.6);opacity:0}}
+.float{animation:float 5s ease-in-out infinite}.flow{stroke-dasharray:5 7;animation:flow 1.4s linear infinite}
+.pop{transform-origin:center;animation:pop 9s ease-in-out infinite}
+</style>
+<defs><linearGradient id="bg" x1="0" x2="1"><stop offset="0" stop-color="#052e22"/><stop offset="1" stop-color="#082f3a"/></linearGradient></defs>
+<rect width="1200" height="300" rx="24" fill="url(#bg)"/>
+<text x="600" y="46" text-anchor="middle" font-size="24" font-weight="700" fill="#fff" font-family="Segoe UI,system-ui,-apple-system,Helvetica,Arial,sans-serif">Meet Aria — she reads the ledger, in your language</text>
+<g class="pop"><rect x="90" y="92" width="300" height="86" rx="22" fill="#ecfdf5"/><path d="M150,178 l-8,30 l42,-30z" fill="#ecfdf5"/>
+<text x="240" y="128" text-anchor="middle" font-size="20" fill="#064e3b" font-family="Segoe UI,system-ui,-apple-system,Helvetica,Arial,sans-serif">“Who owes us money?”</text>
+<text x="240" y="158" text-anchor="middle" font-size="16" fill="#047857" font-family="Segoe UI,system-ui,-apple-system,Helvetica,Arial,sans-serif">English</text></g>
+<g class="pop" style="animation-delay:3s"><rect x="450" y="92" width="300" height="86" rx="22" fill="#fffbeb"/><path d="M510,178 l-8,30 l42,-30z" fill="#fffbeb"/>
+<text x="600" y="128" text-anchor="middle" font-size="20" fill="#78350f" font-family="Segoe UI,system-ui,-apple-system,Helvetica,Arial,sans-serif">“Kitne paise lene hain?”</text>
+<text x="600" y="158" text-anchor="middle" font-size="16" fill="#b45309" font-family="Segoe UI,system-ui,-apple-system,Helvetica,Arial,sans-serif">Roman Urdu</text></g>
+<g class="pop" style="animation-delay:6s"><rect x="810" y="92" width="300" height="86" rx="22" fill="#eef2ff"/><path d="M870,178 l-8,30 l42,-30z" fill="#eef2ff"/>
+<text x="960" y="130" text-anchor="middle" font-size="24" fill="#312e81" font-family="Segoe UI,system-ui,-apple-system,Helvetica,Arial,sans-serif">کس نے ادائیگی نہیں کی؟</text>
+<text x="960" y="160" text-anchor="middle" font-size="16" fill="#4f46e5" font-family="Segoe UI,system-ui,-apple-system,Helvetica,Arial,sans-serif">اردو · RTL</text></g>
+<path class="flow" d="M180,244 L1020,244" stroke="#34d399" stroke-width="3"/>
+<text x="600" y="278" text-anchor="middle" font-size="17" fill="#a7f3d0" font-family="Segoe UI,system-ui,-apple-system,Helvetica,Arial,sans-serif">13 read-only tools · Σ debits = Σ credits · figures match the books to the rupee</text></svg>

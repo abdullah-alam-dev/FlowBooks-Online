@@ -1,5 +1,8 @@
 <div align="center">
 
+<img src="docs/readme/hero.svg" width="100%" alt="Animated open ledger book with turning page and flowing numbers — your books can talk"/>
+
+
 <img src="docs/banner.svg" alt="FlowBooks Online — talk to your books" width="100%"/>
 
 # 📚 FlowBooks Online
@@ -17,6 +20,8 @@
 | 🗣️ 3 languages | 🛠️ 13 read-only tools | 📒 Double-entry core | ✅ 72 backend tests | ⚡ Token streaming |
 |:---:|:---:|:---:|:---:|:---:|
 | English · Roman Urdu · اردو (RTL) | Aria reads, never writes | Σ debits = Σ credits, enforced | `node --test`, no DB needed | Server-Sent Events, live status chips |
+
+<img src="docs/readme/aria-languages.svg" width="100%" alt="Animated Aria chat bubbles cycling English, Roman Urdu and Urdu questions"/>
 
 ## [▶ Talk to Aria live — one click, no sign-up](https://abdullah-code-causa-ai.hf.space/flowbooks)
 
@@ -394,6 +399,8 @@ FlowBooks-Online/
 ```
 
 ---
+
+<img src="docs/readme/divider.svg" width="100%" alt=""/>
 
 ## 🗺️ Roadmap
 
