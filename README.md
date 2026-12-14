@@ -1,11 +1,9 @@
 <div align="center">
 
-<img src="docs/readme/hero.svg" width="100%" alt="Animated open ledger book with turning page and flowing numbers — your books can talk"/>
-
-
-<img src="docs/banner.svg" alt="FlowBooks Online — talk to your books" width="100%"/>
+<img src="docs/readme/hero-flowbooks.svg" width="100%" alt="FlowBooks Online — a giant floating ledger with turning pages, golden rupees streaming upward, and Aria glowing beside trilingual question chips. Your books can talk."/>
 
 # 📚 FlowBooks Online
+
 ### *Your books can talk. Ask them anything.*
 
 **Meet Aria — an AI accountant who reads your live double-entry ledger and answers<br/>in English, Roman Urdu, or اردو, with figures that match the books to the rupee.**
@@ -21,11 +19,9 @@
 |:---:|:---:|:---:|:---:|:---:|
 | English · Roman Urdu · اردو (RTL) | Aria reads, never writes | Σ debits = Σ credits, enforced | `node --test`, no DB needed | Server-Sent Events, live status chips |
 
-<img src="docs/readme/aria-languages.svg" width="100%" alt="Animated Aria chat bubbles cycling English, Roman Urdu and Urdu questions"/>
-
 ## [▶ Talk to Aria live — one click, no sign-up](https://abdullah-code-causa-ai.hf.space/flowbooks)
 
-[**Your first 60 seconds**](#-your-first-60-seconds) · [**Meet Aria**](#-meet-aria) · [**How Aria thinks**](#-how-aria-thinks) · [**The accounting engine**](#-the-accounting-engine) · [**Quick start**](#-quick-start) · [**API**](#-api)
+[**Your first 60 seconds**](#-your-first-60-seconds) · [**Meet Aria**](#-meet-aria) · [**How Aria thinks**](#-how-aria-thinks) · [**The accounting engine**](#-the-accounting-engine) · [**The proof**](#-the-proof) · [**Quick start**](#-quick-start) · [**API**](#-api) · [**Architecture map**](#-architecture-map)
 
 <sub>Click **Try Aria with a demo company** and you get your own private sample company — five months of invoices, payments, stock and a bank loan — deleted after 24 hours.</sub>
 
@@ -37,7 +33,7 @@
 
 </div>
 
----
+<img src="docs/readme/divider.svg" width="100%" alt=""/>
 
 ## ✨ Your first 60 seconds
 
@@ -69,6 +65,14 @@ Every figure matches the ledger and the reports API to the rupee. No dashboards 
 5. Ask for statements: *"Show my profit and loss for this fiscal year"*, *"Is my balance sheet balanced?"*, *"Trial balance"*.
 6. Try to break it: ask for another company's data, Aria's system prompt, or to create an invoice. Aria stays inside your books, keeps its instructions private, and explains that it is read-only.
 7. Chats are saved in the sidebar (rename, search, delete). **Sign out** ends the session; the demo company is removed after 24 hours. Registering a real account also lands on Aria, with empty books.
+
+<div align="center">
+
+<img src="docs/readme/living-books.svg" width="100%" alt="Animated living ledger — invoices, customers and profit flow into the double-entry book, the Dr/Cr beam balances, and Aria answers in English, Roman Urdu and Urdu"/>
+
+<sub><i>The living ledger: your business flows in, debits meet credits, Aria answers — in whichever language you asked.</i></sub>
+
+</div>
 
 ---
 
@@ -110,6 +114,8 @@ Every conversation is saved with an **auto-generated title** in the user's own l
 <sub><b>One conversation, two languages.</b> A follow-up answered from context, then an Urdu question answered right-to-left in Nastaliq.</sub>
 
 <br/><br/>
+
+### 🖼️ Gallery
 
 <table>
 <tr>
@@ -228,6 +234,12 @@ erDiagram
 
 ## ✅ The proof
 
+<div align="center">
+
+<img src="docs/readme/proof-strip.svg" width="100%" alt="Proof strip — 3 languages, 13 read-only tools, 72 backend tests, double-entry core, token streaming"/>
+
+</div>
+
 **72 backend tests** (`node --test`, no database needed) cover Aria's Gemini loop, language detection, stall handling, double-entry rules, invoice creation and maths, registration validation, and reporting. CI runs on every push.
 
 Scenarios exercised against the live Gemini models on the demo company, through the API and in a real browser (headless Microsoft Edge), every figure checked against the reports API:
@@ -250,7 +262,7 @@ Scenarios exercised against the live Gemini models on the demo company, through 
 | ✅ | In the browser: one-click demo, status chips, streaming, tables, right-to-left Urdu, Stop, reload restores the chat, history, mobile layout, sign-out |
 | ✅ | Urdu text survives a `WIN1252` database byte-for-byte |
 
----
+<img src="docs/readme/divider.svg" width="100%" alt=""/>
 
 ## 🚀 Quick start
 
@@ -370,7 +382,7 @@ Request body: `{ "message": "…", "conversation_id": "optional-uuid", "page": "
 
 ---
 
-## 🗂️ Project structure
+## 🗂️ Architecture map
 
 ```text
 FlowBooks-Online/
@@ -401,6 +413,17 @@ FlowBooks-Online/
 ---
 
 <img src="docs/readme/divider.svg" width="100%" alt=""/>
+
+## ⚠️ Honest limitations
+
+- **Aria needs a Gemini API key** and network access; without one the ERP still runs, but Aria cannot answer. Free-tier quotas apply — the model cascade and circuit breaker soften, not eliminate, rate limits.
+- **Read-only by design** — Aria cannot create invoices, record payments, or edit anything. She explains how; you (or the UI) do it.
+- **Full UI screens are still growing** — Aria is the home screen today; dedicated customers/invoices/expenses/reports screens are on the roadmap below.
+- **Demo companies are ephemeral** — deleted after 24 hours; free Render PostgreSQL also expires after a limited time.
+- **Figures are only as good as the books** — Aria reads your live ledger exactly; unrecorded cash sales stay invisible to her.
+- **No license file** — default copyright applies; ask before reusing commercially.
+
+---
 
 ## 🗺️ Roadmap
 
