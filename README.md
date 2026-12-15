@@ -15,7 +15,7 @@
 [![Gemini](https://img.shields.io/badge/Google_Gemini-AI_agent-8E75B2?logo=googlegemini&logoColor=white)](https://ai.google.dev/)
 [![CI](https://github.com/abdullah-alam-dev/FlowBooks-Online/actions/workflows/ci.yml/badge.svg)](https://github.com/abdullah-alam-dev/FlowBooks-Online/actions/workflows/ci.yml)
 
-| 🗣️ 3 languages | 🛠️ 13 read-only tools | 📒 Double-entry core | ✅ 72 backend tests | ⚡ Token streaming |
+| 🗣️ 3 languages | 🛠️ 13 read-only tools | 📒 Double-entry core | ✅ 82 backend tests | ⚡ Token streaming |
 |:---:|:---:|:---:|:---:|:---:|
 | English · Roman Urdu · اردو (RTL) | Aria reads, never writes | Σ debits = Σ credits, enforced | `node --test`, no DB needed | Server-Sent Events, live status chips |
 
@@ -236,11 +236,11 @@ erDiagram
 
 <div align="center">
 
-<img src="docs/readme/proof-strip.svg" width="100%" alt="Proof strip — 3 languages, 13 read-only tools, 72 backend tests, double-entry core, token streaming"/>
+<img src="docs/readme/proof-strip.svg" width="100%" alt="Proof strip — 3 languages, 13 read-only tools, 82 backend tests, double-entry core, token streaming"/>
 
 </div>
 
-**72 backend tests** (`node --test`, no database needed) cover Aria's Gemini loop, language detection, stall handling, double-entry rules, invoice creation and maths, registration validation, and reporting. CI runs on every push.
+**82 backend tests** (`node --test`, no database needed) cover Aria's Gemini loop, language detection, stall handling, double-entry rules, invoice creation and maths, registration validation, and reporting. CI runs on every push to `main` and on pull requests.
 
 Scenarios exercised against the live Gemini models on the demo company, through the API and in a real browser (headless Microsoft Edge), every figure checked against the reports API:
 
@@ -266,7 +266,7 @@ Scenarios exercised against the live Gemini models on the demo company, through 
 
 ## 🚀 Quick start
 
-> **Prerequisites:** Node.js 18+ · PostgreSQL 14+ · a free Google Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey)
+> **Prerequisites:** Node.js 20.19+ · PostgreSQL 14+ · a free Google Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey)
 
 ```bash
 git clone https://github.com/abdullah-alam-dev/FlowBooks-Online.git
@@ -278,7 +278,7 @@ cd backend
 cp .env.example .env          # DB password, a JWT secret, GEMINI_API_KEY
 npm install
 npm run server                # → http://localhost:8080 (tables auto-created)
-npm test                      # 72 unit tests, no database needed
+npm test                      # 82 unit tests, no database needed
 npm run smoke                 # optional end-to-end API checks
 
 # Frontend (new terminal)
